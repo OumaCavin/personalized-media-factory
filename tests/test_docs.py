@@ -109,3 +109,54 @@ def test_documented_prices_match_the_price_snapshot():
     )
     assert h100["on_demand_per_hour"] == PRICE_PER_HOUR
     assert f"${PRICE_PER_HOUR:.2f}" in COST_MODEL.read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def l40s_clip():
+    """The 48 GB path, at the L40S on demand price.
+
+    The clip median is the course's published L40S measurement for the
+    smaller Wan model. The load time is not published for that model, so a
+    plausible one is used here and the breakeven is checked against it.
+    """
+    return costs.analyze_step(
+        {"steps": {"clip": {"load_s": 300.0, "median_s": 157.49, "latency_s": {}}}},
+        step="clip",
+        price_per_hour=1.35,
+        api_price_per_asset=0.15,
+        startup_s=5.0,
+    )
+
+
+def test_cost_model_quotes_the_48_gb_marginal_cost(l40s_clip):
+    text = COST_MODEL.read_text(encoding="utf-8")
+    assert f"${l40s_clip.marginal_usd:.6f}" in text
+
+
+def test_cost_model_quotes_the_48_gb_fixed_cost(l40s_clip):
+    text = COST_MODEL.read_text(encoding="utf-8")
+    assert f"${l40s_clip.fixed_usd:.4f}" in text
+
+
+def test_cost_model_quotes_the_48_gb_breakeven(l40s_clip):
+    text = COST_MODEL.read_text(encoding="utf-8")
+    assert str(l40s_clip.breakeven_assets) in text
+
+
+def test_the_walkthrough_covers_the_cluster_path():
+    text = WALKTHROUGH.read_text(encoding="utf-8")
+    for phrase in (
+        "KENET",
+        "Wan2.2-TI2V-5B",
+        "$0.15",
+        "setup_chui.sh",
+        "run_pipeline_chui.sh",
+        "scratch",
+    ):
+        assert phrase in text, phrase
+
+
+def test_the_homework_answers_cover_the_cluster_path():
+    text = HOMEWORK.read_text(encoding="utf-8")
+    assert "Wan2.2-TI2V-5B" in text
+    assert "KENET" in text
