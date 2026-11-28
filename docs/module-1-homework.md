@@ -55,6 +55,17 @@ cannot drift apart.
 > has the field-by-field version for a local run, including which number to
 > multiply by the comparable Nebius rate.
 
+> **If you ran it on the KENET CHUI cluster**, the same rule applies and the
+> numbers come out of the same engine. The clip model has to change, because
+> Wan2.2-I2V-A14B asks for 80 GB and a KENET L40S has 48 GB; the run uses
+> Wan2.2-TI2V-5B instead, which the course measured on an L40S at 157.49 s per
+> clip and a 27.89 GB peak. fal.ai sells that same model at $0.15 per video,
+> so the comparison is still like for like. The field-by-field version for a
+> cluster run is in
+> [module-1-walkthrough.md](module-1-walkthrough.md#running-on-the-kenet-chui-cluster),
+> and the scripts are `scripts/setup_chui.sh` and
+> `scripts/run_pipeline_chui.sh`.
+
 Step by step for everything the course asks for in Module 1, including the
 credit redemption path and the region choice, is in
 [module-1-walkthrough.md](module-1-walkthrough.md).
@@ -81,7 +92,7 @@ the unit economics actually matter.
 | Which model | Wan2.2-I2V-A14B (`Wan-AI/Wan2.2-I2V-A14B-Diffusers`, revision `596658fd9ca6b7b71d5057529bbf319ecbc61d74`), image to video, 832x480, 81 frames at 16 fps, fed by an illustration drawn with Sana (`Efficient-Large-Model/Sana_1600M_1024px_diffusers`, revision `ac0da2ff55fbe434795be0dce883042e4d49e2fc`). Both Apache-2.0. Sana draws the frame, Wan2.2 animates it, and the animation is the asset |
 | Which modality | **Video** (image to video). The intermediate frame it animates is Image (text to image) |
 | How did you run it | **Job.** One Nebius Serverless AI Job on one GPU: one startup, one model load per model, ten animations back to back, and the Job stops billing when the batch is done. Nobody waits for a single card, so there is no reason to keep a server warm |
-| Which GPU | **H100** (NVIDIA H100 80GB HBM3, `gpu-h100-sxm`, `1gpu-16vcpu-200gb`, `eu-north1`). Wan2.2-A14B asks for at least 80 GB of VRAM, so it does not fit an L40S |
+| Which GPU | **H100** (NVIDIA H100 80GB HBM3, `gpu-h100-sxm`, `1gpu-16vcpu-200gb`, `eu-north1`). Wan2.2-A14B asks for at least 80 GB of VRAM, so it does not fit an L40S. On a 48 GB card the clip model becomes Wan2.2-TI2V-5B, which is 27.89 GB at peak |
 | Median generation time per asset | **76.7 s** for the clip (81 frames at 16 fps, so 5.06 s of video). **77.8 s** for the whole card: 0.8 s for the illustration, 0.4 s to crop it into the clip's frame, 76.7 s for the animation |
 | Projected cost per asset at N = 1000 | **$0.0973** for the clip and **$0.0989** for the whole origin card, at the H100 regular price of $4.50 per GPU hour |
 | Marginal compute cost per asset, c | **$0.0958** per asset, at the H100 regular price of $4.50 per GPU hour (`c = 76.675 s x $4.50 / 3600`). At the $2.07 spot snapshot the same marginal cost is **$0.0441** |
@@ -129,6 +140,34 @@ the live price and prints what it does to this run:
 python -m mediagen spot-price --platform gpu-h100-sxm --region eu-north1 \
   --metrics data/reference_runs/course_h100_20kids_2026-11-14.json --n 10
 ```
+
+## If you ran it somewhere else
+
+The table above is the H100 path, because that is the run the course
+measured. Two other runs are supported by the same code, and the numbers in
+the table change as follows. Whichever one you actually run, the answers come
+from `scripts/analyze.sh` on your own `metrics.json`, not from this document.
+
+| | H100 on Nebius (the reference run) | L40S on the KENET cluster | 48 GB GPU on Nebius |
+| --- | --- | --- | --- |
+| Clip model | Wan2.2-I2V-A14B | Wan2.2-TI2V-5B | Wan2.2-TI2V-5B |
+| Clip | 81 frames at 16 fps | 121 frames at 24 fps | 121 frames at 24 fps |
+| Measured median | 76.7 s | your own measurement | your own measurement |
+| `c` at the regular price | $0.0958 | $0.0591 at $1.35/h | $0.0591 at $1.35/h |
+| Startup | 157.7 s | a few seconds | 157.7 s |
+| Per call API | fal.ai A14B, $0.2025 | fal.ai 5B, $0.15 | fal.ai 5B, $0.15 |
+| Breakeven | 15 assets per run | 1 to 4 assets per run | your own number |
+
+The L40S column is worth a second look, because it is the clearest
+illustration of what the cost model is actually about. The clip takes twice
+as long as on the H100, 157.49 s against 76.675 s, and still costs **less**
+per asset: $0.0591 against $0.0958, because the card is more than three times
+cheaper per hour. And the fixed part nearly disappears, because there is no
+126 GB download and no machine to start, so the breakeven falls from 15
+assets to somewhere between 1 and 4. The details, and the script that
+produces the run, are in
+[module-1-walkthrough.md](module-1-walkthrough.md#running-on-the-kenet-chui-cluster)
+and [cost-model.md](cost-model.md#the-same-pipeline-on-a-48-gb-gpu).
 
 ## How the run meets the instructions
 
