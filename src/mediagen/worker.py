@@ -27,16 +27,31 @@ from typing import Any
 from mediagen import metrics as metrics_mod
 from mediagen.records import Origin, load_records
 from mediagen.specs import (
-    H100,
+    DEFAULT_PROFILE,
     IMAGE_SETTINGS,
-    L40S,
+    PROFILES,
+    RunProfile,
     SANA,
     VIDEO_SETTINGS,
+    VideoSettings,
     WAN_I2V,
+    WAN_TI2V_5B,
 )
 
 #: The steps the worker can run, in the order it runs them.
 STEPS = ("illustration", "first_frame", "clip")
+
+#: The file each stage writes, and the name of the file that records it.
+#:
+#: A resumed run has to keep the timings of the stages it skips, otherwise the
+#: metrics file describes a run that never happened. Each stage therefore
+#: writes its own timings next to the assets it produced, and a resumed run
+#: reads them back.
+STAGE_OUTPUTS = {
+    "illustration": "illustration.png",
+    "first_frame": "first_frame.png",
+    "clip": "clip.mp4",
+}
 
 
 def _now() -> str:
@@ -84,23 +99,63 @@ def load_sana_pipeline():
     return pipe
 
 
-def load_wan_pipeline():
-    """Load Wan2.2 image to video onto the GPU."""
+def load_wan_pipeline(profile: RunProfile, cpu_offload: bool = False):
+    """Load the clip model of a profile onto the GPU.
+
+    The two Wan models are loaded by the same pipeline class but not in the
+    same way. The A14B model is a mixture of two experts and the pipeline
+    carries its own VAE. The TI2V-5B model is a single expert with the
+    Wan2.2-VAE, which is loaded in float32 on purpose: that VAE is the part
+    that is sensitive to its precision, and the model card loads it that way.
+
+    The TI2V-5B model is loaded with ``expand_timesteps`` switched on, which
+    is the flag its own model index sets and the one its timestep schedule
+    needs.
+    """
     import torch
     from diffusers import WanImageToVideoPipeline
 
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is not available; this worker needs a GPU runtime")
-    pipe = WanImageToVideoPipeline.from_pretrained(
-        WAN_I2V.repo_id,
-        revision=WAN_I2V.revision,
-        torch_dtype=torch.bfloat16,
-    ).to("cuda")
+
+    model = profile.clip_model
+    if model.key == WAN_TI2V_5B.key:
+        from diffusers import AutoencoderKLWan
+
+        vae = AutoencoderKLWan.from_pretrained(
+            model.repo_id,
+            revision=model.revision,
+            subfolder="vae",
+            torch_dtype=torch.float32,
+        )
+        pipe = WanImageToVideoPipeline.from_pretrained(
+            model.repo_id,
+            revision=model.revision,
+            vae=vae,
+            torch_dtype=torch.bfloat16,
+            expand_timesteps=True,
+        )
+    else:
+        pipe = WanImageToVideoPipeline.from_pretrained(
+            model.repo_id,
+            revision=model.revision,
+            torch_dtype=torch.bfloat16,
+        )
+
+    if cpu_offload:
+        pipe.enable_model_cpu_offload()
+    else:
+        pipe = pipe.to("cuda")
     pipe.set_progress_bar_config(disable=True)
     return pipe
 
 
-def make_first_frame(illustration_path: Path, target: Path) -> float:
+def make_first_frame(
+    illustration_path: Path,
+    target: Path,
+    width: int = VIDEO_SETTINGS.width,
+    height: int = VIDEO_SETTINGS.height,
+) -> float:
     """Crop the square illustration to the clip aspect ratio and resize it.
 
     The crop is a centre crop to the clip's shape followed by a resize. It runs
@@ -110,7 +165,7 @@ def make_first_frame(illustration_path: Path, target: Path) -> float:
     from PIL import Image
 
     started = time.perf_counter()
-    target_width, target_height = VIDEO_SETTINGS.width, VIDEO_SETTINGS.height
+    target_width, target_height = width, height
     with Image.open(illustration_path) as image:
         image = image.convert("RGB")
         source_ratio = image.width / image.height
@@ -139,19 +194,72 @@ def stage_copy(source: Path, target: Path) -> None:
     shutil.copyfile(source, target)
 
 
+def _stage_record_path(out: Path, stage: str) -> Path:
+    """Where the timings of one stage are kept next to the assets it made."""
+    return out / "steps" / f"{stage}.json"
+
+
+def _stage_is_complete(out: Path, records: list[Origin], stage: str) -> bool:
+    """Whether every record already has this stage's output."""
+    name = STAGE_OUTPUTS[stage]
+    return all((out / "cards" / record.id / name).is_file() for record in records)
+
+
+def _save_stage_record(out: Path, stage: str, step: dict[str, Any]) -> None:
+    path = _stage_record_path(out, stage)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(step, indent=2) + "\n", encoding="utf-8")
+
+
+def _load_stage_record(out: Path, stage: str) -> dict[str, Any] | None:
+    path = _stage_record_path(out, stage)
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def run(
     records_path: str | Path,
     out_dir: str | Path,
     limit: int = 10,
     steps: tuple[str, ...] = STEPS,
-    gpu: str = H100.gpu,
-    region: str = H100.region,
-    platform: str = H100.platform,
-    preset: str = H100.preset,
-    billing: str = "preemptible",
+    profile_key: str = DEFAULT_PROFILE,
+    gpu: str | None = None,
+    region: str | None = None,
+    platform: str | None = None,
+    preset: str | None = None,
+    billing: str | None = None,
     run_id: str = "",
+    startup_s: float | None = None,
+    resume: bool = False,
+    cpu_offload: bool = False,
 ) -> dict[str, Any]:
-    """Run the pipeline and write the metrics."""
+    """Run the pipeline and write the metrics.
+
+    ``profile_key`` picks the run shape: which GPU is billed, which clip model
+    runs and the video settings that go with it. The explicit arguments win
+    over the profile, so a run on a different platform of the same kind is
+    still possible.
+
+    ``resume`` skips a stage whose outputs are already on disk and reads its
+    timings back from the file the stage wrote. Without it a resubmitted job
+    would redo the whole batch; with it, a job that hit the wall clock picks
+    up where it stopped and the metrics still describe every asset.
+    """
+    if profile_key not in PROFILES:
+        raise SystemExit(
+            f"unknown profile {profile_key!r}; known profiles: {', '.join(PROFILES)}"
+        )
+    profile = PROFILES[profile_key]
+    gpu = gpu or profile.gpu
+    region = region or profile.region
+    platform = platform or profile.platform
+    preset = preset or profile.preset
+    billing = billing or profile.billing
+
     records = load_records(records_path)[:limit]
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -163,7 +271,7 @@ def run(
         license="MIT",
         url="",
         note=(
-            "Measured by scripts/run_job.sh on Nebius Serverless AI. The startup is "
+            f"Measured by the {profile_key} profile on {gpu}. The startup is "
             "filled in afterwards with 'mediagen annotate-startup'."
         ),
     )
@@ -175,8 +283,9 @@ def run(
         preset=preset,
         billing=billing,
         config={
+            "profile": profile.key,
             "illustration_model": SANA.pinned_id,
-            "clip_model": WAN_I2V.pinned_id,
+            "clip_model": profile.clip_model.pinned_id,
             "image": {
                 "width": IMAGE_SETTINGS.width,
                 "height": IMAGE_SETTINGS.height,
@@ -184,25 +293,48 @@ def run(
                 "guidance_scale": IMAGE_SETTINGS.guidance_scale,
             },
             "video": {
-                "width": VIDEO_SETTINGS.width,
-                "height": VIDEO_SETTINGS.height,
-                "num_frames": VIDEO_SETTINGS.num_frames,
-                "fps": VIDEO_SETTINGS.fps,
-                "video_seconds": VIDEO_SETTINGS.video_seconds,
-                "num_inference_steps": VIDEO_SETTINGS.num_inference_steps,
+                "width": profile.video.width,
+                "height": profile.video.height,
+                "num_frames": profile.video.num_frames,
+                "fps": profile.video.fps,
+                "video_seconds": profile.video.video_seconds,
+                "num_inference_steps": profile.video.num_inference_steps,
+                "guidance_scale": profile.video.guidance_scale,
             },
             "records": str(records_path),
             "run_id": run_id,
         },
         provenance=provenance,
     )
+    if startup_s is not None:
+        document["startup_s"] = round(float(startup_s), 3)
     for step in steps:
         document["steps"][step] = metrics_mod.new_step()
 
-    document["started_at"] = _now()
+    # A run that was split into several stages leaves a metrics file behind
+    # after every one of them, so the earlier stages have to be carried
+    # forward. Without this the last stage would write a metrics file that
+    # describes only itself, and the analysis would have nothing to price.
+    metrics_path = out / "metrics.json"
+    previous: dict[str, Any] | None = None
+    if resume and metrics_path.is_file():
+        try:
+            previous = json.loads(metrics_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = None
+    if previous is not None:
+        for name, step in (previous.get("steps") or {}).items():
+            document["steps"].setdefault(name, step)
+        if document.get("startup_s") is None and previous.get("startup_s") is not None:
+            document["startup_s"] = previous["startup_s"]
+        if previous.get("started_at"):
+            document["started_at"] = previous["started_at"]
+
+    document["started_at"] = document.get("started_at") or _now()
     started = time.perf_counter()
     print(f"records: {len(records)} from {records_path}", flush=True)
     print(f"out: {out}", flush=True)
+    print(f"profile: {profile.label}", flush=True)
 
     try:
         import torch
@@ -212,16 +344,31 @@ def run(
             "torch": torch.__version__,
             "gpu": gpu,
         }
+        if torch.cuda.is_available():
+            document["env"]["device"] = torch.cuda.get_device_name(0)
     except Exception as exc:  # pragma: no cover - torch is absent off-GPU
         document["env"] = {"error": repr(exc)}
 
     try:
-        if "illustration" in steps:
-            _run_illustration_stage(records, out, document)
-        if "first_frame" in steps:
-            _run_first_frame_stage(records, out, document)
-        if "clip" in steps:
-            _run_clip_stage(records, out, document)
+        for stage in steps:
+            if resume and _stage_is_complete(out, records, stage):
+                saved = _load_stage_record(out, stage)
+                if saved is not None:
+                    document["steps"][stage] = saved
+                    print(f"{stage}: already on disk, skipping", flush=True)
+                    continue
+                print(
+                    f"{stage}: the outputs are on disk but the timings are not, "
+                    "so the stage runs again",
+                    flush=True,
+                )
+            if stage == "illustration":
+                _run_illustration_stage(records, out, document)
+            elif stage == "first_frame":
+                _run_first_frame_stage(records, out, document, profile.video)
+            else:
+                _run_clip_stage(records, out, document, profile, cpu_offload)
+            _save_stage_record(out, stage, document["steps"][stage])
         document["status"] = "completed"
     except Exception as exc:
         document["status"] = "failed"
@@ -229,7 +376,17 @@ def run(
         raise
     finally:
         document["finished_at"] = _now()
-        document["runtime_s"] = round(time.perf_counter() - started, 3)
+        elapsed = round(time.perf_counter() - started, 3)
+        if previous is not None:
+            # The assets and the wall clock of the earlier stages are carried
+            # forward, and an asset that was made again replaces the old
+            # record of itself rather than being listed twice.
+            assets = {asset.get("id"): asset for asset in document["assets"]}
+            for asset in previous.get("assets") or []:
+                assets.setdefault(asset.get("id"), asset)
+            document["assets"] = list(assets.values())
+            elapsed = round(float(previous.get("runtime_s") or 0.0) + elapsed, 3)
+        document["runtime_s"] = elapsed
         metrics_mod.save_metrics(document, out / "metrics.json")
 
     print(f"done: {out} (metrics: {out / 'metrics.json'})", flush=True)
@@ -278,7 +435,7 @@ def _run_illustration_stage(
 
 
 def _run_first_frame_stage(
-    records: list[Origin], out: Path, document: dict[str, Any]
+    records: list[Origin], out: Path, document: dict[str, Any], video: VideoSettings
 ) -> None:
     step = document["steps"]["first_frame"]
     for record in records:
@@ -287,21 +444,33 @@ def _run_first_frame_stage(
         if not source.is_file():
             raise FileNotFoundError(f"missing illustration for {record.id}")
         target = folder / "first_frame.png"
-        seconds = make_first_frame(source, target)
+        seconds = make_first_frame(source, target, video.width, video.height)
         _record_step(step, record.id, seconds)
     print(f"first frame: {step['median_s']} s median", flush=True)
 
 
 def _run_clip_stage(
-    records: list[Origin], out: Path, document: dict[str, Any]
+    records: list[Origin],
+    out: Path,
+    document: dict[str, Any],
+    profile: RunProfile,
+    cpu_offload: bool = False,
 ) -> None:
     import torch
+    from PIL import Image
 
     step = document["steps"]["clip"]
+    video = profile.video
     load_started = time.perf_counter()
-    pipe = load_wan_pipeline()
+    pipe = load_wan_pipeline(profile, cpu_offload=cpu_offload)
     step["load_s"] = round(time.perf_counter() - load_started, 3)
     print(f"clip model loaded in {step['load_s']} s", flush=True)
+
+    # The A14B model is a mixture of two experts and takes a second guidance
+    # scale for the low noise one. The TI2V-5B model is a single expert and the
+    # pipeline refuses the second scale when it has no boundary between two
+    # experts, so the argument is only passed for the model that has it.
+    two_experts = profile.clip_model.key == WAN_I2V.key
 
     for record in records:
         folder = out / "cards" / record.id
@@ -310,20 +479,27 @@ def _run_clip_stage(
             raise FileNotFoundError(f"missing first frame for {record.id}")
         target = folder / "clip.mp4"
         started = time.perf_counter()
-        result = pipe(
-            prompt=record.motion_prompt,
-            image=first_frame,
-            width=VIDEO_SETTINGS.width,
-            height=VIDEO_SETTINGS.height,
-            num_frames=VIDEO_SETTINGS.num_frames,
-            num_inference_steps=VIDEO_SETTINGS.num_inference_steps,
-            guidance_scale=VIDEO_SETTINGS.guidance_scale,
-            guidance_scale_2=VIDEO_SETTINGS.guidance_scale_2,
-            generator=torch.Generator(device="cuda").manual_seed(record.seed),
-        )
+        # The pipeline takes a decoded image, not a path. Its video processor
+        # inherits the VAE image processor, which accepts a PIL image, a numpy
+        # array or a tensor, and raises on anything else.
+        with Image.open(first_frame) as source:
+            conditioning = source.convert("RGB")
+        call = {
+            "prompt": record.motion_prompt,
+            "image": conditioning,
+            "width": video.width,
+            "height": video.height,
+            "num_frames": video.num_frames,
+            "num_inference_steps": video.num_inference_steps,
+            "guidance_scale": video.guidance_scale,
+            "generator": torch.Generator(device="cuda").manual_seed(record.seed),
+        }
+        if two_experts:
+            call["guidance_scale_2"] = video.guidance_scale_2
+        result = pipe(**call)
         frames = result.frames[0]
         staged = out / "cards" / record.id / "clip.staged.mp4"
-        _export_video(frames, staged, VIDEO_SETTINGS.fps)
+        _export_video(frames, staged, video.fps)
         stage_copy(staged, target)
         staged.unlink(missing_ok=True)
         _record_step(step, record.id, time.perf_counter() - started)
@@ -362,12 +538,37 @@ def build_parser() -> argparse.ArgumentParser:
         default="all",
         help="comma separated subset of: illustration, first_frame, clip",
     )
-    parser.add_argument("--gpu", default=H100.gpu)
-    parser.add_argument("--region", default=H100.region)
-    parser.add_argument("--platform", default=H100.platform)
-    parser.add_argument("--preset", default=H100.preset)
-    parser.add_argument("--billing", default="preemptible")
+    parser.add_argument(
+        "--profile",
+        default=DEFAULT_PROFILE,
+        help=(
+            "run shape: the GPU that is billed, the clip model that fits on it "
+            "and the video settings that go with it. One of: "
+            + ", ".join(sorted(PROFILES))
+        ),
+    )
+    parser.add_argument("--gpu", default=None, help="overrides the profile GPU name")
+    parser.add_argument("--region", default=None, help="overrides the profile region")
+    parser.add_argument("--platform", default=None, help="overrides the profile platform")
+    parser.add_argument("--preset", default=None, help="overrides the profile preset")
+    parser.add_argument("--billing", default=None, help="overrides the profile billing")
     parser.add_argument("--run-id", default="")
+    parser.add_argument(
+        "--startup-s",
+        type=float,
+        default=None,
+        help="seconds the machine took to start, when the runner cannot see it",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="skip a stage whose outputs are already on disk and read its timings back",
+    )
+    parser.add_argument(
+        "--cpu-offload",
+        action="store_true",
+        help="keep the model on the CPU and move it to the GPU part by part",
+    )
     return parser
 
 
@@ -384,12 +585,16 @@ def main(argv: list[str] | None = None) -> int:
         out_dir=args.out,
         limit=args.n,
         steps=steps,
+        profile_key=args.profile,
         gpu=args.gpu,
         region=args.region,
         platform=args.platform,
         preset=args.preset,
         billing=args.billing,
         run_id=args.run_id,
+        startup_s=args.startup_s,
+        resume=args.resume,
+        cpu_offload=args.cpu_offload,
     )
     return 0
 
