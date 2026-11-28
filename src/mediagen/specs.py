@@ -60,7 +60,22 @@ WAN_I2V = ModelSpec(
     ),
 )
 
-MODELS = {model.key: model for model in (SANA, WAN_I2V)}
+WAN_TI2V_5B = ModelSpec(
+    key="wan2.2-ti2v-5b",
+    repo_id="Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+    revision="b8fff7315c768468a5333511427288870b2e9635",
+    modality="image-to-video",
+    license_name="Apache-2.0",
+    license_url="https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers/blob/main/LICENSE",
+    note=(
+        "5B dense parameters with the Wan2.2-VAE, and it takes a text prompt "
+        "and a first frame in one pipeline. The course measured it on an L40S: "
+        "peak 27.89 GB and 157.49 s for an 832x480, 121 frame clip at 50 steps. "
+        "That fits the 48 GB of an L40S, which the 27B A14B model does not."
+    ),
+)
+
+MODELS = {model.key: model for model in (SANA, WAN_I2V, WAN_TI2V_5B)}
 
 
 @dataclass(frozen=True)
@@ -100,6 +115,24 @@ class VideoSettings:
 IMAGE_SETTINGS = ImageSettings()
 VIDEO_SETTINGS = VideoSettings()
 
+#: The video settings for the 48 GB path.
+#:
+#: The TI2V-5B model is a single expert, so it has one guidance scale and no
+#: boundary between two of them. It runs at 24 fps, which is its native rate,
+#: so a 121 frame clip is 5.04 s rather than the 5.06 s of the 81 frame clip
+#: at 16 fps. The 50 steps are the ones the course measured on the L40S, and
+#: the resolution is the same one, so the numbers below are the ones the
+#: course published for this model.
+VIDEO_SETTINGS_L40S = VideoSettings(
+    width=832,
+    height=480,
+    num_frames=121,
+    fps=24,
+    num_inference_steps=50,
+    guidance_scale=5.0,
+    guidance_scale_2=1.0,
+)
+
 
 @dataclass(frozen=True)
 class GpuPlatform:
@@ -129,6 +162,67 @@ L40S = GpuPlatform(
 )
 
 GPU_PLATFORMS = {gpu.platform: gpu for gpu in (H100, L40S)}
+
+
+@dataclass(frozen=True)
+class RunProfile:
+    """One run shape: a GPU, the clip model that fits on it, and its settings.
+
+    The clip model decides the GPU, not the other way round, so a profile ties
+    the three together rather than letting them be chosen separately and
+    disagree. A profile that does not fit is a mistake the profile itself
+    prevents, because the model in it is the one that was measured on that GPU.
+
+    ``platform`` is the Nebius platform whose price is used to cost the run.
+    For the L40S profile that platform is also the comparable GPU in Nebius
+    AI Cloud, which is how the course asks for a run on someone else's GPU to
+    be costed.
+    """
+
+    key: str
+    gpu: str
+    platform: str
+    preset: str
+    region: str
+    clip_model: ModelSpec
+    video: VideoSettings
+    min_vram_gb: int
+    billing: str = "preemptible"
+
+    @property
+    def label(self) -> str:
+        """A short human name for the profile."""
+        return f"{self.clip_model.key} on {self.gpu}"
+
+
+H100_PROFILE = RunProfile(
+    key="h100",
+    gpu=H100.gpu,
+    platform=H100.platform,
+    preset=H100.preset,
+    region=H100.region,
+    clip_model=WAN_I2V,
+    video=VIDEO_SETTINGS,
+    min_vram_gb=80,
+)
+
+L40S_PROFILE = RunProfile(
+    key="l40s",
+    gpu=L40S.gpu,
+    platform=L40S.platform,
+    preset=L40S.preset,
+    region=L40S.region,
+    clip_model=WAN_TI2V_5B,
+    video=VIDEO_SETTINGS_L40S,
+    min_vram_gb=40,
+    billing="on-cluster",
+)
+
+PROFILES = {profile.key: profile for profile in (H100_PROFILE, L40S_PROFILE)}
+
+#: The profile used when nothing is asked for. The H100 path is the one the
+#: course measured, so it is the one the published numbers describe.
+DEFAULT_PROFILE = "h100"
 
 #: The modality of the asset this pipeline produces. The illustration stage is
 #: an intermediate image: it is the first frame that the clip animates, and the
