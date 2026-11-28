@@ -110,4 +110,10 @@ generative speedup in the pipeline combined.
   an existing Job does not pay a second startup.
 - If the animation stage moves to a smaller model that fits an L40S, the fixed
   cost of that stage falls by more than half and the batch drops below $2.50.
-  That is the first experiment after Module 1.
+  That model now exists and is wired up: Wan2.2-TI2V-5B, 5B parameters,
+  27.89 GB at peak, which fits the 48 GB of an L40S and was measured by the
+  course on one at 157.49 s per clip. The KENET cluster path in
+  [module-1-walkthrough.md](module-1-walkthrough.md#running-on-the-kenet-chui-cluster)
+  runs it end to end, and
+  [cost-model.md](cost-model.md#the-same-pipeline-on-a-48-gb-gpu) has the
+  numbers. That is the first experiment after Module 1.
