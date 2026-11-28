@@ -9,13 +9,14 @@ on a GPU the course never ran.
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 from pathlib import Path
 
 import pytest
 
-from mediagen import costs, metrics as metrics_mod
+from mediagen import cli, costs, metrics as metrics_mod
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REFERENCE_RUNS = REPO_ROOT / "data" / "reference_runs"
@@ -162,7 +163,7 @@ def test_cheaper_gpu_can_beat_a_faster_one():
 
 def test_api_price_is_computed_from_frames_and_fps():
     api_prices = json.loads(
-        (PRICES / "per_call_api_2026-11-23.json").read_text(encoding="utf-8")
+        (PRICES / "per_call_api_2026-11-29.json").read_text(encoding="utf-8")
     )
     service = next(
         entry
@@ -173,6 +174,88 @@ def test_api_price_is_computed_from_frames_and_fps():
     # 81 frames at 16 frames per video second is 5.0625 seconds.
     assert price == pytest.approx(5.0625 * 0.04)
     assert price == pytest.approx(API_PRICE_PER_CLIP)
+
+
+def test_a_flat_per_video_price_does_not_scale_with_the_length():
+    """The smaller Wan model is priced per clip, not per second."""
+    api_prices = json.loads(
+        (PRICES / "per_call_api_2026-11-29.json").read_text(encoding="utf-8")
+    )
+    service = next(
+        entry
+        for entry in api_prices["services"]
+        if entry["endpoint_id"] == "fal-ai/wan/v2.2-5b/image-to-video"
+    )
+    assert service["price_per_video"] == 0.15
+    assert costs.api_price_for_clip(service, num_frames=121, fps=24) == pytest.approx(0.15)
+    assert costs.api_price_for_clip(service, num_frames=81, fps=24) == pytest.approx(0.15)
+
+
+def test_the_api_endpoint_is_chosen_by_the_clip_model_the_run_used():
+    """A comparison is only fair when both sides run the same model."""
+    api_prices = json.loads(
+        (PRICES / "per_call_api_2026-11-29.json").read_text(encoding="utf-8")
+    )
+    args = argparse.Namespace(
+        api_endpoint="fal-ai/wan/v2.2-a14b/image-to-video", resolution="480p"
+    )
+    on_48_gb = {
+        "config": {
+            "clip_model": (
+                "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
+                "@b8fff7315c768468a5333511427288870b2e9635"
+            ),
+            "video": {"num_frames": 121, "fps": 24},
+        }
+    }
+    service, frames, fps = cli._select_api_service(on_48_gb, api_prices, args)
+    assert service["endpoint_id"] == "fal-ai/wan/v2.2-5b/image-to-video"
+    assert (frames, fps) == (121, 24)
+
+    on_80_gb = {
+        "config": {
+            "clip_model": (
+                "Wan-AI/Wan2.2-I2V-A14B-Diffusers"
+                "@596658fd9ca6b7b71d5057529bbf319ecbc61d74"
+            ),
+            "video": {"num_frames": 81, "fps": 16},
+        }
+    }
+    service, frames, fps = cli._select_api_service(on_80_gb, api_prices, args)
+    assert service["endpoint_id"] == "fal-ai/wan/v2.2-a14b/image-to-video"
+    assert (frames, fps) == (81, 16)
+
+
+def test_a_run_without_a_clip_model_falls_back_to_the_named_endpoint():
+    """The published course run files carry no model, so the default is used."""
+    api_prices = json.loads(
+        (PRICES / "per_call_api_2026-11-29.json").read_text(encoding="utf-8")
+    )
+    args = argparse.Namespace(
+        api_endpoint="fal-ai/wan/v2.2-a14b/image-to-video", resolution="480p"
+    )
+    service, frames, fps = cli._select_api_service({}, api_prices, args)
+    assert service["endpoint_id"] == "fal-ai/wan/v2.2-a14b/image-to-video"
+    assert (frames, fps) == (81, 16)
+
+
+def test_the_48_gb_breakeven_against_the_flat_api_price():
+    """The 48 GB path: the course's L40S median against fal.ai's flat price.
+
+    The clip model load time is not published for this model, so the breakeven
+    is checked at a plausible load rather than quoted as one number.
+    """
+    median = 157.49
+    for price, expected in ((1.35, 2), (1.5484, 2)):
+        marginal = costs.marginal_cost_usd(price, median)
+        fixed = costs.fixed_cost_usd(price, 5.0, 300.0)
+        assert costs.breakeven_assets(fixed, marginal, 0.15) == expected
+        # The clip takes twice as long on the smaller card and still costs less
+        # per asset, because the card is more than three times cheaper per
+        # hour. The fixed part is far smaller too, which is the whole point
+        # of the cluster path.
+        assert marginal < costs.marginal_cost_usd(4.50, 76.675)
+        assert fixed < costs.fixed_cost_usd(4.50, 157.7, 1045.976)
 
 
 def test_step_median_prefers_the_recorded_median():
