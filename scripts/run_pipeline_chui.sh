@@ -1,0 +1,484 @@
+#!/usr/bin/env bash
+#
+# Run the Living Origin Cards pipeline as a batch job on the KENET CHUI cluster.
+#
+# One Slurm job, one node, one L40S, one model load per model, ten animations.
+# The job writes a metrics.json in the same schema as the Nebius Job, so
+# scripts/analyze.sh reads it without any change.
+#
+# Usage:
+#   sbatch scripts/run_pipeline_chui.sh
+#   N=2 sbatch scripts/run_pipeline_chui.sh
+#   sbatch --partition=gpulong scripts/run_pipeline_chui.sh
+#   STAGES="illustration" sbatch scripts/run_pipeline_chui.sh
+#
+# Environment variables:
+#   N             how many records to process (default 10)
+#   RUN_ID        the name of the run directory (default chui-<date>)
+#   STAGES        comma separated subset of illustration, first_frame, clip
+#   FORCE         set to 1 to redo the stages whose output is already there
+#   CPU_OFFLOAD   set to 1 to keep the model on the CPU and move it part by part
+#
+# The GPU partitions of this cluster differ in the wall clock they allow, so
+# the partition is compared against the limit it allows before the job starts.
+# A job that asks for more time than its partition allows is either refused or
+# clamped, and a job that is killed at the limit leaves an incomplete run
+# behind.
+#
+# The output paths below are absolute, so the job can be submitted from any
+# directory. The directory has to exist before the job starts, because Slurm
+# opens the log file before it runs the script; setup_chui.sh creates it.
+#SBATCH --job-name=mediagen
+#SBATCH --partition=gpulong
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=64G
+#SBATCH --time=08:00:00
+#SBATCH --output=/scratch/lustre/users/%u/mediafactory/logs/pipeline_%j.out
+#SBATCH --error=/scratch/lustre/users/%u/mediafactory/logs/pipeline_%j.err
+#SBATCH --open-mode=append
+#SBATCH --mail-type=END,FAIL,TIME_LIMIT
+#SBATCH --mail-user=cavin.otieno@students.uonbi.ac.ke
+
+set -uo pipefail
+
+# --------------------------------------------------------------------------
+# Configuration
+# --------------------------------------------------------------------------
+
+SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+REPO_DIR="${MEDIAGEN_REPO_DIR:-$(cd "${SCRIPT_PATH%/scripts/run_pipeline_chui.sh}" && pwd)}"
+SCRATCH_ROOT="${MEDIAGEN_SCRATCH_ROOT:-/scratch/lustre/users/${USER}/mediafactory}"
+CONDA_ENV_PATH="${MEDIAGEN_CONDA_ENV_PATH:-${SCRATCH_ROOT}/conda_local/envs/mediagen}"
+ENV_FILE="${MEDIAGEN_ENV_FILE:-${SCRATCH_ROOT}/chui_env.sh}"
+
+N="${N:-10}"
+RUN_ID="${RUN_ID:-chui-$(date -u '+%Y%m%d')}"
+STAGES="${STAGES:-illustration,first_frame,clip}"
+FORCE="${FORCE:-0}"
+CPU_OFFLOAD="${CPU_OFFLOAD:-0}"
+
+OUT_DIR="${SCRATCH_ROOT}/runs/${RUN_ID}"
+METRICS="${OUT_DIR}/metrics.json"
+
+if [ -f "${ENV_FILE}" ]; then
+  # shellcheck disable=SC1090
+  . "${ENV_FILE}"
+fi
+
+# The job runs offline.
+#
+# The compute nodes of this cluster have no route out to the internet, so a
+# load that reaches for the Hub retries five times for each of the
+# configuration files it looks for, which takes about four minutes, and then
+# fails with a message that names neither the node that failed nor the one
+# that would have worked. Offline mode makes the load read the cache and
+# nothing else, so a missing checkpoint is reported in a second and the cache
+# check in the preflight has already named it.
+#
+# The setting is left overridable so that the script can also be run by hand
+# on the login node, where the download is possible.
+export HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}"
+export SCRATCH_ROOT
+export PYTHONPATH="${REPO_DIR}/src${PYTHONPATH:+:${PYTHONPATH}}"
+
+cd "${REPO_DIR}" || exit 1
+
+FAILED_STAGES=""
+COMPLETED_STAGES=""
+
+# --------------------------------------------------------------------------
+# Helpers
+# --------------------------------------------------------------------------
+
+log()  { printf '%s [pipeline] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
+fail() { printf '%s [pipeline] ERROR: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+
+stage_requested() {
+  case ",${STAGES}," in
+    *",$1,"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+mark_done() { COMPLETED_STAGES="${COMPLETED_STAGES} $1"; }
+mark_failed() { FAILED_STAGES="${FAILED_STAGES} $1"; }
+
+# Run a stage and keep everything it printed.
+#
+# The stage functions write their progress to stdout and their failures to
+# stderr, and Slurm sends those to two different files. A summary log that
+# is pasted on its own then says that a stage failed without saying why, and
+# the reason has to be fetched from a second file before the failure can be
+# acted on.
+#
+# The output of the stage is therefore teed into the summary log and into a
+# file of its own, and the tail of that file is echoed when the stage fails.
+# One pasted file then answers both questions: what happened, and why.
+#
+# The status of the stage is read from PIPESTATUS rather than from the
+# pipeline, because tee succeeds even when the stage does not.
+run_stage() {
+  local stage="$1"
+  local stage_log="${SCRATCH_ROOT}/logs/stage_${stage}.log"
+  local status=0
+
+  mkdir -p "${SCRATCH_ROOT}/logs"
+  : > "${stage_log}"
+  log "stage ${stage}: running, its output is kept in ${stage_log}"
+  "stage_${stage}" 2>&1 | tee -a "${stage_log}"
+  status="${PIPESTATUS[0]}"
+  if [ "${status}" -ne 0 ]; then
+    fail "stage ${stage} exited with status ${status}"
+    fail "the last lines of ${stage_log}:"
+    tail -n 25 "${stage_log}" 2>/dev/null | while IFS= read -r line; do
+      fail "  ${line}"
+    done
+  fi
+  return "${status}"
+}
+
+# The free space of each filesystem. The job writes the weights cache, the
+# assets and the metrics, so it is worth knowing up front how much room there
+# is on each side.
+report_space() {
+  df -h "${HOME}" 2>/dev/null | tail -n 1 | \
+    awk '{printf "    %-8s %-26s %8s used of %8s, %8s free (%s)\n", "home", $1, $3, $2, $4, $5}'
+  df -h "${SCRATCH_ROOT}" 2>/dev/null | tail -n 1 | \
+    awk '{printf "    %-8s %-26s %8s used of %8s, %8s free (%s)\n", "scratch", $1, $3, $2, $4, $5}'
+}
+
+# A Slurm wall clock is written D-HH:MM:SS when it is a day or more and
+# HH:MM:SS when it is not, and MM:SS when it is under an hour. It is turned
+# into minutes so that the limit the job was given and the limit its
+# partition allows can be compared with each other.
+time_to_minutes() {
+  printf '%s\n' "$1" | awk '{
+    clock = $0
+    days = 0
+    if (index(clock, "-") > 0) {
+      split(clock, parts, "-")
+      days = parts[1]
+      clock = parts[2]
+    }
+    count = split(clock, parts, ":")
+    if (count == 3) { h = parts[1]; m = parts[2]; s = parts[3] }
+    else if (count == 2) { h = 0; m = parts[1]; s = parts[2] }
+    else { h = 0; m = 0; s = parts[1] }
+    printf "%d\n", days * 1440 + h * 60 + m + int((s + 59) / 60)
+  }'
+}
+
+# The environment's bin directory goes on PATH, once.
+#
+# A conda environment is activated by putting its bin directory at the front
+# of PATH. That is all `conda activate` does, and it is the part that a
+# script needs, so the script does it directly. `conda activate` itself
+# needs the conda shell function, which a non-interactive shell does not
+# have.
+put_environment_on_path() {
+  case ":${PATH}:" in
+    *":${CONDA_ENV_PATH}/bin:"*) ;;
+    *) export PATH="${CONDA_ENV_PATH}/bin:${PATH}" ;;
+  esac
+  export CONDA_PREFIX="${CONDA_ENV_PATH}"
+}
+
+# The weights are checked before the first stage, because a job that discovers
+# the weights are missing discovers it four minutes into the illustration
+# stage, after the retry storm that a missing cache causes.
+#
+# The check touches no network: a compute node cannot ask the Hub anything,
+# and the answer it can give is the one that matters, which is whether the
+# cache on scratch holds the checkpoints the stages are about to load.
+check_model_cache() {
+  local status=0
+  python "${REPO_DIR}/scripts/fetch_weights.py" --check-only || status=$?
+  if [ "${status}" -eq 4 ]; then
+    fail "the model weights are not in ${HUGGINGFACE_HUB_CACHE:-the Hugging Face cache}"
+    fail "the compute nodes of this cluster have no route out to the internet, so"
+    fail "the weights have to be fetched on the login node before the job is"
+    fail "submitted:"
+    fail "  cd ${REPO_DIR}"
+    fail "  source ${ENV_FILE}"
+    fail "  python scripts/fetch_weights.py"
+    fail "The transfer resumes, and the job finds the weights once they are there."
+    return 1
+  fi
+  if [ "${status}" -ne 0 ]; then
+    fail "the model cache check failed with exit status ${status}"
+    return 1
+  fi
+  return 0
+}
+
+# The environment is checked before any stage runs. An environment that was
+# left half installed by a failed setup is the failure mode that costs the
+# most: the job starts, allocates a GPU, and only then discovers that torch
+# is not there. The check takes a second and saves the whole allocation.
+preflight() {
+  local problems=0
+
+  if ! python -c "import torch" >/dev/null 2>&1; then
+    fail "torch is not installed in ${CONDA_ENV_PATH}"
+    problems=1
+  else
+    log "torch $(python -c 'import torch; print(torch.__version__)')"
+  fi
+
+  if ! python -c "import diffusers, transformers" >/dev/null 2>&1; then
+    fail "diffusers or transformers is not installed in ${CONDA_ENV_PATH}"
+    problems=1
+  else
+    log "diffusers $(python -c 'import diffusers; print(diffusers.__version__)')"
+    log "transformers $(python -c 'import transformers; print(transformers.__version__)')"
+  fi
+
+  if ! python -c "import mediagen" >/dev/null 2>&1; then
+    fail "the project package is not importable; check PYTHONPATH"
+    problems=1
+  fi
+
+  if [ "${problems}" -ne 0 ]; then
+    fail "the environment is not ready. Run ./scripts/setup_chui.sh, then submit the job again."
+    exit 1
+  fi
+
+  # The weights are checked once the environment is known to be sound,
+  # because a check that runs against a broken interpreter says nothing.
+  check_model_cache || exit 1
+}
+
+# --------------------------------------------------------------------------
+# Stage functions
+# --------------------------------------------------------------------------
+
+# The stages are three runs of the same worker, one per step, because the
+# worker writes the timings of a step to its own file. A stage that is run
+# again after a failure reuses the timings of the steps that already
+# finished, so a resubmitted job does not redo work that is on disk.
+#
+# The worker merges its steps into the metrics file that is already there, so
+# after the last stage the metrics file describes the whole run.
+run_worker() {
+  local step="$1"
+  shift
+  local resume=()
+  if [ "${FORCE}" != "1" ]; then
+    resume=(--resume)
+  fi
+  local startup=()
+  if [ -n "${STARTUP_S}" ]; then
+    startup=(--startup-s "${STARTUP_S}")
+  fi
+  python -m mediagen.worker \
+    --records "${REPO_DIR}/data/origins.csv" \
+    --out "${OUT_DIR}" \
+    --n "${N}" \
+    --profile l40s \
+    --step "${step}" \
+    --run-id "${RUN_ID}" \
+    ${resume[@]+"${resume[@]}"} ${startup[@]+"${startup[@]}"} "$@"
+}
+
+stage_illustration() {
+  log "illustration: drawing one illustration per origin with Sana"
+  run_worker illustration
+}
+
+stage_first_frame() {
+  log "first_frame: cropping every illustration to the clip shape"
+  run_worker first_frame
+}
+
+stage_clip() {
+  log "clip: animating every first frame with Wan2.2-TI2V-5B"
+  local offload=()
+  if [ "${CPU_OFFLOAD}" = "1" ]; then
+    offload=(--cpu-offload)
+  fi
+  run_worker clip ${offload[@]+"${offload[@]}"}
+}
+
+# --------------------------------------------------------------------------
+# Environment
+# --------------------------------------------------------------------------
+
+log "job ${SLURM_JOB_ID:-none} on node ${SLURM_NODELIST:-none}, partition ${SLURM_JOB_PARTITION:-none}"
+log "stages requested: ${STAGES}"
+log "repository: ${REPO_DIR}"
+log "scratch root: ${SCRATCH_ROOT}"
+log "run directory: ${OUT_DIR}"
+
+# The wall clock the partition allows and the wall clock the job was given
+# are worth comparing explicitly. A request that is larger than the
+# partition allows is either refused or clamped, and a job that is killed at
+# the limit leaves an incomplete run that has to be resubmitted.
+#
+# The limit the job was given is read from scontrol, because that is the
+# limit Slurm will enforce. The limit this script asked for is read from its
+# own directive, and it is the one the partition is compared against.
+REQUESTED_TIME="$(sed -n 's/^#SBATCH --time=\(.*\)$/\1/p' "${SCRIPT_PATH}" | head -n 1)"
+GIVEN_TIME="${REQUESTED_TIME}"
+if command -v scontrol >/dev/null 2>&1 && [ -n "${SLURM_JOB_ID:-}" ]; then
+  REPORTED_TIME="$(scontrol show job "${SLURM_JOB_ID}" 2>/dev/null \
+    | sed -n 's/.*TimeLimit=\([^ ]*\).*/\1/p')"
+  if [ -n "${REPORTED_TIME}" ]; then
+    GIVEN_TIME="${REPORTED_TIME}"
+  fi
+fi
+if [ -n "${SLURM_JOB_PARTITION:-}" ] && command -v scontrol >/dev/null 2>&1; then
+  MAXTIME="$(scontrol show partition "${SLURM_JOB_PARTITION}" 2>/dev/null \
+    | sed -n 's/.*MaxTime=\([^ ]*\).*/\1/p')"
+  if [ -n "${MAXTIME}" ]; then
+    log "partition ${SLURM_JOB_PARTITION} allows ${MAXTIME}; this job was given ${GIVEN_TIME:-unknown}"
+    if [ -n "${REQUESTED_TIME}" ]; then
+      ALLOWED_MINUTES="$(time_to_minutes "${MAXTIME}")"
+      REQUESTED_MINUTES="$(time_to_minutes "${REQUESTED_TIME}")"
+      # A partition with no limit of its own is written UNLIMITED, and that
+      # is not a number of minutes. Nothing is clamped there, so there is
+      # nothing to compare.
+      if [ "${ALLOWED_MINUTES}" -gt 0 ] && [ "${REQUESTED_MINUTES}" -gt "${ALLOWED_MINUTES}" ]; then
+        log "WARNING: the job asked for ${REQUESTED_TIME} while the partition allows ${MAXTIME}."
+        log "WARNING: Slurm refuses such a request or clamps it, and a job that is killed at the"
+        log "WARNING: limit leaves an incomplete run behind, so lower --time or ask for a longer"
+        log "WARNING: partition."
+      fi
+    fi
+  fi
+fi
+
+if [ -f "${ENV_FILE}" ]; then
+  log "sourced ${ENV_FILE}"
+else
+  log "WARNING: ${ENV_FILE} not found, run ./scripts/setup_chui.sh first"
+fi
+
+# The environment is put on PATH rather than activated with `conda activate`.
+#
+# A Slurm job runs a non-interactive shell, and the conda shell function is
+# not loaded there. `conda activate` in that shell fails with "conda: command
+# not found", and the job then dies with "python: command not found" as
+# well, because the environment's bin directory was never on PATH and the
+# preflight finds no torch. Putting the bin directory on PATH is the part
+# of the activation that matters, and it works in every shell.
+if [ -d "${CONDA_ENV_PATH}/bin" ]; then
+  put_environment_on_path
+  log "environment: ${CONDA_ENV_PATH}"
+else
+  fail "no conda environment at ${CONDA_ENV_PATH}; run ./scripts/setup_chui.sh first"
+  exit 1
+fi
+
+log "python: $(command -v python 2>/dev/null) $(python --version 2>&1)"
+
+if command -v nvidia-smi >/dev/null 2>&1; then
+  log "GPU: $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | tr '\n' ' ')"
+else
+  log "WARNING: nvidia-smi is not available on this node"
+  log "WARNING: this partition has no GPU, so the clip stage cannot run here."
+  log "WARNING: submit the job to a GPU partition, for example:"
+  log "WARNING:   sbatch --partition=gpulong scripts/run_pipeline_chui.sh"
+fi
+
+mkdir -p "${SCRATCH_ROOT}/logs" "${TMPDIR:-${SCRATCH_ROOT}/tmp}"
+
+log "free space:"
+report_space
+
+preflight
+
+# The startup of this run.
+#
+# On a serverless platform the startup is the time between the machine being
+# created and the container running, and it is billed: on the H100 reference
+# run it was 157.7 s. On a shared cluster the weights are already on the
+# filesystem, so there is no image to pull, and the only startup left is the
+# time between the job being started and the worker being launched. That is
+# what is measured here, and it is what goes into the fixed cost of the run.
+#
+# The time spent waiting in the queue is reported separately, because it is
+# waiting for a node rather than using one.
+STARTUP_S=""
+if [ -n "${SLURM_JOB_START_TIME:-}" ]; then
+  NOW_EPOCH="$(date +%s)"
+  STARTUP_S=$(( NOW_EPOCH - SLURM_JOB_START_TIME ))
+  if [ "${STARTUP_S}" -lt 0 ]; then
+    STARTUP_S=0
+  fi
+  log "startup: ${STARTUP_S} s since the job was started"
+fi
+
+# --------------------------------------------------------------------------
+# Run the stages
+# --------------------------------------------------------------------------
+
+for stage in illustration first_frame clip; do
+  if ! stage_requested "${stage}"; then
+    log "stage ${stage}: not requested, skipping"
+    continue
+  fi
+  log "stage ${stage}: starting"
+  if run_stage "${stage}"; then
+    mark_done "${stage}"
+    log "stage ${stage}: done"
+  else
+    mark_failed "${stage}"
+    log "stage ${stage}: FAILED"
+  fi
+  if [ -n "${FAILED_STAGES}" ]; then
+    fail "stopping after the failure of:${FAILED_STAGES}"
+    break
+  fi
+done
+
+# --------------------------------------------------------------------------
+# Summary
+# --------------------------------------------------------------------------
+
+log "completed:${COMPLETED_STAGES}"
+if [ -n "${FAILED_STAGES}" ]; then
+  fail "failed:${FAILED_STAGES}"
+fi
+
+log "artefacts:"
+for artefact in "${OUT_DIR}/metrics.json" \
+                 "${OUT_DIR}/steps/illustration.json" \
+                 "${OUT_DIR}/steps/first_frame.json" \
+                 "${OUT_DIR}/steps/clip.json"; do
+  if [ -e "${artefact}" ]; then
+    log "  present  ${artefact}"
+  else
+    log "  missing  ${artefact}"
+  fi
+done
+
+# The time the job spent waiting for a node.
+#
+# It is reported rather than costed: waiting for a node is not using one, so
+# it does not belong in the fixed cost of the run.
+QUEUE_S=""
+if [ -n "${SLURM_JOB_ID:-}" ] && command -v scontrol >/dev/null 2>&1; then
+  SUBMITTED="$(scontrol show job "${SLURM_JOB_ID}" 2>/dev/null \
+    | sed -n 's/.*SubmitTime=\([0-9]*\).*/\1/p' | head -n 1)"
+  if [ -n "${SUBMITTED}" ] && [ -n "${SLURM_JOB_START_TIME:-}" ]; then
+    QUEUE_S=$(( SLURM_JOB_START_TIME - SUBMITTED ))
+    log "queue time: ${QUEUE_S} s (waiting for a node, not using one)"
+  fi
+fi
+
+if [ -n "${FAILED_STAGES}" ]; then
+  fail "the run did not produce a complete deliverable"
+  exit 1
+fi
+
+if [ ! -e "${METRICS}" ]; then
+  fail "no metrics file was written at ${METRICS}"
+  exit 1
+fi
+
+log "the metrics are at ${METRICS}"
+log "turn them into the cost table with:"
+log "  scripts/analyze.sh --metrics ${METRICS}"
+log "job finished"
+exit 0

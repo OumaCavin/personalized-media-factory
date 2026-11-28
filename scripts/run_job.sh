@@ -62,6 +62,7 @@ CMD="python -m mediagen.worker \
   --records /app/origins.csv \
   --out /data/runs/$RUN_ID \
   --n $N \
+  --profile h100 \
   --gpu 'NVIDIA H100 80GB HBM3' \
   --region $REGION \
   --platform $PLATFORM \
