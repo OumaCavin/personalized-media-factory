@@ -50,7 +50,7 @@ what the per call API also sells.
 | Median CPU step | 0.361 s | same file, step `card` |
 | H100 regular price | $4.50 per GPU hour | `data/prices/nebius_2026-11-23.json` |
 | H100 live spot price | $0.79 per GPU hour | same file, read 2026-11-23 04:11 UTC |
-| fal.ai 480p rate | $0.04 per video second | `data/prices/per_call_api_2026-11-23.json` |
+| fal.ai 480p rate | $0.04 per video second | `data/prices/per_call_api_2026-11-29.json` |
 | Video length | 81 frames / 16 fps = 5.0625 s | `mediagen.specs.VIDEO_SETTINGS` |
 
 Derived at the regular price:
@@ -150,6 +150,74 @@ python -m mediagen compare \
   --startup-s 157.7
 ```
 
+## The same pipeline on a 48 GB GPU
+
+The H100 numbers above are the course's measured run. A 48 GB card changes
+the arithmetic, because the model that fits on one is a different model with
+a different per call price.
+
+| Quantity | H100 path | 48 GB path |
+| --- | --- | --- |
+| Clip model | `Wan2.2-I2V-A14B-Diffusers`, 27B, needs 80 GB | `Wan2.2-TI2V-5B-Diffusers`, 5B, 27.89 GB peak |
+| Clip length | 81 frames at 16 fps, 5.06 s | 121 frames at 24 fps, 5.04 s |
+| Median clip | 76.675 s | 157.49 s |
+| Per call API | `fal-ai/wan/v2.2-a14b/image-to-video`, $0.2025 | `fal-ai/wan/v2.2-5b/image-to-video`, **$0.15 flat** |
+
+The A14B model asks for at least 80 GB of VRAM, so it never fits a 48 GB
+card. The TI2V-5B model does fit, and fal.ai sells the same model as a per
+call endpoint at $0.15 for a whole clip, so the comparison stays a model
+comparison rather than a quality comparison. The 5.04 s clip is inside the
+endpoint's 161 frame limit.
+
+The per asset marginal cost at the L40S on demand price:
+
+```text
+c = 157.49 s x $1.35 / 3600        = $0.059059 per asset
+c = 157.49 s x $1.5484 / 3600      = $0.067738 per asset
+```
+
+The clip takes twice as long as on the H100, 157.49 s against 76.675 s, and
+still costs **less** per asset than the H100's $0.095844, because the L40S is
+more than three times cheaper per GPU hour. Speed is not the thing to look
+at: price times time is.
+
+The fixed cost is where the two paths really separate. On Nebius it was
+1,203.7 s, made of a 157.7 s startup and a 1,046 s weight download. On a
+shared cluster the weights are already on the filesystem, so the download is
+gone and the startup is the few seconds between the job starting and the
+worker launching. What is left in `F` is the load of the weights into GPU
+memory, and the course has not published that number for this model, so the
+breakeven is shown against the load time rather than as a single figure:
+
+| Load of the clip model | `F` at $1.35/h | Breakeven N at $1.35/h | `F` at $1.5484/h | Breakeven N at $1.5484/h |
+| ---: | ---: | ---: | ---: | ---: |
+| 120 s | $0.0469 | 1 | $0.0538 | 1 |
+| 300 s | $0.1144 | 2 | $0.1312 | 2 |
+| 600 s | $0.2269 | 3 | $0.2602 | 4 |
+
+The startup in those rows is 5 s, which is what a job on a cluster with warm
+weights actually spends between starting and launching the worker.
+
+Read that table as the answer to the question the H100 table raises one
+section earlier, where the optimisation target inverts with the batch size.
+Here the fixed part is small enough that the breakeven is one to four assets
+whatever the load time, because the API price of $0.15 is more than twice the
+marginal cost of $0.059. **A shared cluster with warm weights beats the per
+call API from the second asset, and the batch size stops being the thing that
+decides it.**
+
+Two cautions on those figures. The load time is the one input that has to be
+measured, and the run that measures it is the run that produces the breakeven
+to submit. And the dollar figures are an estimate against the published
+Nebius rate for a comparable GPU, which is what the course asks for on a
+run that is not on Nebius, not an invoice.
+
+The L40S on demand price is quoted twice by Nebius: $1.35 in the per platform
+compute pricing table and "from $1.55" on the marketing price list. The
+course's own lesson quotes $1.5484 per hour, read on 11 November 2026. Both
+are in the table above because the difference moves the breakeven by one
+asset at a 600 s load.
+
 ## What the projection leaves out
 
 Every number above is a projection from measured times and a published price.
@@ -219,8 +287,10 @@ another region changes them.
 | [Spot price API](https://api.nebius.cloud/billing/v1alpha1/spot-price) | 2026-11-23, 04:11 UTC and 20:57 UTC | two live readings, one per region set, showing the movement |
 | [Nebius console](https://console.nebius.com/) | 2026-11-23 | cheapest preemptible price per GPU type with its region |
 | [fal.ai model page](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video) | 2026-11-23 | $0.04 per video second at 480p |
+| [fal.ai 5B model page](https://fal.ai/models/fal-ai/wan/v2.2-5b/image-to-video) | 2026-11-29 | $0.15 per video, up to 161 frames, the per call equivalent of the 48 GB path |
 | [fal.ai pricing](https://fal.ai/pricing) | 2026-11-23 | $0.001 per megapixel for Sana, $0.005 for Z-Image-Turbo, $0.003 for FLUX.1 schnell |
 | [Replicate pricing](https://replicate.com/pricing) | 2026-11-23 | $0.025 for FLUX.1 dev, $0.04 for FLUX1.1 pro, $3.00 per 1,000 for schnell |
+| [Course lesson 01](https://github.com/DataTalksClub/production-ai-agents-for-media-generation/blob/main/01-consistent-media-generation-on-serverless-gpus/01-landscape.md) | 2026-11-11 | the L40S reference measurements: 27.89 GB peak and 157.49 s per clip for Wan2.2-TI2V-5B, and the $1.5484 per hour L40S rate |
 
 **One conflict worth recording.** Nebius publishes the L40S on demand price
 twice: $1.35 in the per platform compute pricing table and "from $1.55" on the
@@ -256,5 +326,5 @@ calculation answers.
 python -m mediagen analyze           # the clip stage at the regular price
 python -m mediagen analyze --price-per-hour 0.79
 python -m mediagen compare --runs ... # the GPU table
-python -m pytest tests -q            # 28 tests, including the cross checks
+python -m pytest tests -q            # 68 tests, including the cross checks
 ```
