@@ -424,21 +424,25 @@ price per second, and it is the price the analysis uses for this path.
 
 ### The three steps
 
-Everything large goes to the scratch filesystem at
-`/scratch/lustre/users/$USER`, which is also linked as `scratch` in the home
-directory. The home directory keeps only the checkout, because the cluster
-asks for nothing large to be stored at home.
+Everything large goes to the scratch filesystem. The cluster banner asks for
+the calculations to run from `/scratch/lustre/users/$USER`, which is also
+linked as `scratch` in the home directory, so the two spellings are the same
+place. The setup script uses the link in the home directory when it is
+there, because that is the form a project on this cluster has already run
+end to end with, and the canonical path is the fallback. The home directory
+keeps only the checkout, because the cluster asks for nothing large to be
+stored at home and the home quota is a few hundred megabytes.
 
 ```bash
 # 1. on the login node: build the environment and fetch the weights
-cd /scratch/lustre/users/$USER/personalized-media-factory
+cd ~/personalized-media-factory
 ./scripts/setup_chui.sh
 
 # 2. submit the batch job
 sbatch scripts/run_pipeline_chui.sh
 
 # 3. when it finishes, turn the measurements into the cost table
-scripts/analyze.sh --metrics /scratch/lustre/users/$USER/mediafactory/runs/chui-<date>/metrics.json
+scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
 
 The setup script does the things a cluster needs and a laptop does not:
@@ -454,6 +458,39 @@ The setup script does the things a cluster needs and a laptop does not:
   nodes have no route out to the internet. A job that tries to download a
   model it does not have dies after four minutes of retries with a message
   that names neither the node that failed nor the one that would have worked.
+
+### The partitions
+
+Every partition on the cluster carries L40S cards, and they differ only in
+the wall clock they allow. This is the table the cluster reports, and the
+setup script prints it and checks the job's request against it:
+
+| Partition | Nodes | Wall clock | GPUs per node |
+| --- | ---: | --- | --- |
+| `test` | 3, 1, 8 | 1 minute | 1 shared, or 2 exclusive |
+| `debug` | 3, 1, 8 | 30 minutes | 1 shared, or 2 exclusive |
+| `gpu1` | 3, 1, 8 | 1 day | 1 shared, or 2 exclusive |
+| `normal` (the default) | 3, 1, 8 | 1 day | 1 shared, or 2 exclusive |
+| `gpulong` | 3, 1, 8 | 4 days | 1 shared, or 2 exclusive |
+| `cpulong` | 3, 1, 8 | 8 days | 1 shared, or 2 exclusive |
+
+The batch job asks `gpulong` for eight hours, which fits inside every one of
+the day-long and longer partitions. Slurm refuses a request that is larger
+than the partition allows, and clamps one that is close, and a job that is
+killed at the limit leaves an incomplete run behind, so the setup script
+compares the two before the run starts and says so if they do not fit.
+
+Two details in that table are traps worth knowing about. Slurm marks the
+default partition with a trailing asterisk, and the asterisk is part of the
+field, so `normal*` has to be trimmed before it can be used as a partition
+name. And a limit under a day is written `MM:SS`, not `HH:MM:SS`, so
+`30:00` on the debug partition is thirty minutes and not half an hour in
+seconds. The scripts handle both, and `tests/test_chui_scripts.py` pins them
+against the real table.
+
+The job script also checks that the partition it landed on has a GPU in it
+before it uses it, and the setup script's partition choice can be overridden
+with `VERIFY_PARTITION=<name>`.
 
 The job script then checks all of that before it allocates the GPU: the
 environment, the packages, and the weights cache. Each stage writes its
