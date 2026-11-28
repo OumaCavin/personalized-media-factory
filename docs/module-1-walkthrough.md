@@ -93,7 +93,9 @@ Two facts constrain the choice for this pipeline.
 
 Wan2.2-I2V-A14B asks for at least 80 GB of VRAM, so the clip model runs on an
 H100 or an H200 and never on an L40S. Sana alone would fit an L40S, but the
-asset in this pipeline is the clip.
+asset in this pipeline is the clip. The smaller Wan2.2-TI2V-5B model does fit
+an L40S and is the model the KENET path in this guide uses; the H100 path
+keeps the A14B model, because that is the one the course measured.
 
 Spot prices move. On 23 November 2026 the H100 in eu-north1 was $0.79 per
 GPU hour at 04:11 UTC and $2.37 at 20:57 UTC, a factor of three inside one
@@ -345,6 +347,149 @@ startup and load times are not the same on a local machine: there is no Job
 to start and no 126 GB download, so the fixed part is smaller and the
 breakeven is lower than the Nebius numbers in this repository.
 
+## Running on your own GPU
+
+The course team wrote on 23 November 2026: local runs are accepted. State that
+you ran it locally, name the GPU, and estimate the cost using the rate for a
+comparable GPU in Nebius AI Cloud. The team has not yet confirmed how to
+record a local run in the execution field, and asks you to follow the
+[homework discussion](https://datatalks-club.slack.com/archives/C0CEG1BUDKL/p1795425054477079)
+for an update.
+
+Running it here is the same worker with a local output directory:
+
+```bash
+# needs a CUDA GPU with enough memory for the clip model
+python -m mediagen.worker --records data/origins.csv --out runs/local --n 10 \
+  --gpu "NVIDIA H100 80GB" --region local --platform local --preset local \
+  --billing local
+
+# or just the illustration stage, which fits in about 11 GB
+python -m mediagen.worker --records data/origins.csv --out runs/local --n 10 \
+  --step illustration,first_frame
+```
+
+The worker writes the same `metrics.json`, so the cost engine reads it
+unchanged.
+
+What to write in each field for a local run:
+
+| Field | What to write |
+| --- | --- |
+| How did you run it | The closest option on the form, plus a sentence saying it was a local GPU and not Nebius. The form's options are Endpoint, Job, and JupyterLab on a GPU, and the team is still working out the exact wording for a local run |
+| Which GPU | The name of your card |
+| Median generation time per asset | Your measured median, from your own `metrics.json` |
+| Marginal compute cost per asset | Your median time multiplied by the Nebius rate for a comparable GPU, not by your own electricity or rental cost. The course asks for the comparable Nebius rate |
+| Per call API compared | Unchanged: fal.ai, the same model, $0.2025 per 480p clip |
+| Self host breakeven N | The same formula, with your median time and the comparable Nebius rate |
+
+Two cautions. The dollar figure for a local run is an estimate against a
+published rate, not an invoice, and the form asks for exactly that. And the
+startup and load times are not the same on a local machine: there is no Job
+to start and no 126 GB download, so the fixed part is smaller and the
+breakeven is lower than the Nebius numbers in this repository.
+
+## Running on the KENET CHUI cluster
+
+The KENET path is the same pipeline, the same worker and the same
+`metrics.json`, run as a Slurm batch job on a shared cluster instead of as a
+Nebius Job. It is worth doing for two reasons. It produces an **own run**,
+which is what the homework asks for and what this repository otherwise only
+carries the course's reference data for. And it produces the numbers that
+show where the cost actually is: on Nebius the fixed cost `F` is dominated by
+starting a machine and pulling 126 GB of weights, and on a cluster where the
+weights are already on the shared filesystem that part almost disappears.
+
+### The model has to change, and why
+
+Wan2.2-I2V-A14B asks for at least 80 GB of VRAM. A KENET node has 2 L40S
+cards with 48 GB each, so the A14B clip model does not fit and never will.
+
+The clip model that fits is **Wan2.2-TI2V-5B** (`Wan-AI/Wan2.2-TI2V-5B-Diffusers`,
+Apache-2.0, revision `b8fff7315c768468a5333511427288870b2e9635`). It takes a
+text prompt and a first frame in one pipeline, so the illustration still
+conditions the clip and the consistency of the set is unchanged. The course
+measured it on an L40S and published the numbers:
+
+| Measurement | Value |
+| --- | --- |
+| Peak VRAM | 27.89 GB, which fits the 48 GB of an L40S |
+| Time per clip | 157.49 s at 832x480, 121 frames, 50 steps |
+| Length of the clip | 5 s at 24 fps |
+
+The comparison against a per call API stays a model comparison, because fal.ai
+sells the same model: `fal-ai/wan/v2.2-5b/image-to-video` at **$0.15 per
+video** for up to 161 frames. That is a flat price per clip rather than a
+price per second, and it is the price the analysis uses for this path.
+
+### The three steps
+
+Everything large goes to the scratch filesystem at
+`/scratch/lustre/users/$USER`, which is also linked as `scratch` in the home
+directory. The home directory keeps only the checkout, because the cluster
+asks for nothing large to be stored at home.
+
+```bash
+# 1. on the login node: build the environment and fetch the weights
+cd /scratch/lustre/users/$USER/personalized-media-factory
+./scripts/setup_chui.sh
+
+# 2. submit the batch job
+sbatch scripts/run_pipeline_chui.sh
+
+# 3. when it finishes, turn the measurements into the cost table
+scripts/analyze.sh --metrics /scratch/lustre/users/$USER/mediafactory/runs/chui-<date>/metrics.json
+```
+
+The setup script does the things a cluster needs and a laptop does not:
+
+- it redirects every cache into scratch **before** the first download, because
+  the home directory of a CHUI account has a quota of a few hundred megabytes
+  and the CUDA stack alone is about three gigabytes;
+- it finds the GPU partitions with `sinfo` instead of assuming a name, and
+  writes the one it found into the environment file;
+- it verifies the install on a compute node through `srun`, because the login
+  node has no GPU;
+- it fetches the model weights **on the login node**, because the compute
+  nodes have no route out to the internet. A job that tries to download a
+  model it does not have dies after four minutes of retries with a message
+  that names neither the node that failed nor the one that would have worked.
+
+The job script then checks all of that before it allocates the GPU: the
+environment, the packages, and the weights cache. Each stage writes its
+timings next to the assets it produced, so a job that hits the wall clock can
+be submitted again and picks up where it stopped. The metrics file is merged
+across the stages, so after the last stage it describes the whole run.
+
+### What the cluster facts change in the cost model
+
+| Number | Nebius Job on an H100 | KENET Slurm job on an L40S |
+| --- | --- | --- |
+| Startup | 157.7 s: the machine starts and the container pulls the image | A few seconds: the weights are already on the filesystem |
+| Weight download | 1,046 s for the clip model | None: the weights were fetched on the login node |
+| Cost basis | The Nebius rate for an H100 | The Nebius rate for a comparable GPU, an L40S |
+
+The course asks for a run on someone else's GPU to be costed at the rate of a
+comparable GPU in Nebius AI Cloud, so the L40S run is priced at the
+`gpu-l40s-a` rate and the dollar figures are an estimate against a published
+price rather than an invoice. The breakeven against fal.ai's $0.15 is
+computed from your own measured median and load times, so the number in your
+submission is yours and not the course's.
+
+The queue time is reported but not costed: waiting for a node is not using
+one.
+
+### What to write in the homework for a cluster run
+
+| Field | What to write |
+| --- | --- |
+| How did you run it | A batch job. The form's closest option is Job, and a sentence saying it was a Slurm batch job on the KENET CHUI cluster rather than a Nebius Job |
+| Which GPU | NVIDIA L40S, 48 GB |
+| Median generation time per asset | Your measured median, from your own `metrics.json` |
+| Marginal compute cost per asset | Your median time multiplied by the Nebius L40S rate |
+| Per call API compared | fal.ai, `fal-ai/wan/v2.2-5b/image-to-video`, $0.15 per video, the same model |
+| Self host breakeven N | The same formula, with your median time and the L40S rate |
+
 ## Capstone proposal
 
 The template is
@@ -413,6 +558,10 @@ Devlab you left running keeps charging for its disk.
 | `COMPLETED` but the bucket is empty | Output written outside `/data` | Check `--out` and the `--volume` mount |
 | The cost numbers look wrong | The startup was never filled in | `mediagen annotate-startup` |
 | The numbers say `course-reference-run` | You are still reading the reference data | Point `--metrics` at your own metrics file |
+| `Disk quota exceeded` during the cluster setup | A cache landed in the home directory | `rm -rf ~/.cache/pip ~/.conda/pkgs`, then re-run `./scripts/setup_chui.sh` |
+| The cluster job fails in the first minutes with a download error | The weights were not fetched on the login node | `source <scratch>/chui_env.sh && python scripts/fetch_weights.py`, then submit again |
+| The cluster job says `nvidia-smi is not available` | The job ran on a partition without a GPU | `sbatch --partition=<gpu partition> scripts/run_pipeline_chui.sh`; `sinfo -o "%P\|%l\|%G"` lists them |
+| The cluster job is killed before the clips are done | The wall clock ran out | The stages are resumable: submit the same job again and it continues |
 
 ## Where each piece of this lives
 
@@ -421,6 +570,7 @@ Devlab you left running keeps charging for its disk.
 | The ten records and their prompts | `data/origins.csv`, `src/mediagen/records.py` |
 | The container | `docker/Dockerfile`, `docker/requirements.txt` |
 | The Job | `scripts/run_job.sh`, `src/mediagen/worker.py` |
+| The cluster run | `scripts/setup_chui.sh`, `scripts/run_pipeline_chui.sh`, `scripts/fetch_weights.py` |
 | The measurements | `src/mediagen/metrics.py`, the `metrics.json` the worker writes |
 | The cost model | `src/mediagen/costs.py`, [cost-model.md](cost-model.md) |
 | The live prices | `src/mediagen/spotprice.py`, `data/prices/` |
