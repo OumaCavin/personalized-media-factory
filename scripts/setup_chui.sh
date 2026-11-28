@@ -40,10 +40,21 @@ set -euo pipefail
 # Configuration
 # --------------------------------------------------------------------------
 
-# The scratch filesystem. The cluster banner asks for the calculations to run
-# from /scratch/lustre/users/$USER, which is also linked as "scratch" in the
-# home directory, so the two spellings are the same place.
-SCRATCH_ROOT="${SCRATCH_ROOT:-/scratch/lustre/users/${USER}/mediafactory}"
+# The scratch filesystem.
+#
+# The cluster banner asks for the calculations to run from
+# /scratch/lustre/users/$USER, which is also linked as "scratch" in the home
+# directory, so the two spellings are the same place. The link in the home
+# directory is used when it is there, because that is the form a project on
+# this cluster has already run end to end with, and the canonical path is the
+# fallback when the home directory has no scratch link.
+if [ -z "${SCRATCH_ROOT:-}" ]; then
+  if [ -d "${HOME}/scratch" ] || mkdir -p "${HOME}/scratch" 2>/dev/null; then
+    SCRATCH_ROOT="${HOME}/scratch/mediafactory"
+  else
+    SCRATCH_ROOT="/scratch/lustre/users/${USER}/mediafactory"
+  fi
+fi
 CONDA_ENV_NAME="${CONDA_ENV_NAME:-mediagen}"
 CONDA_ENV_PATH="${CONDA_ENV_PATH:-${SCRATCH_ROOT}/conda_local/envs/${CONDA_ENV_NAME}}"
 PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
@@ -67,6 +78,11 @@ CONDA_ACTIVATE_PATH="${CONDA_ACTIVATE_PATH:-/scratch/lustre/apps/eng/gpu/minicon
 # The verification step needs a GPU, and the login node does not have one, so
 # it has to go through a compute node.
 VERIFY_PARTITION="${VERIFY_PARTITION:-}"
+
+# The wall clock the batch job asks for. It is compared against the wall clock
+# the partition allows, because a request that is larger than the partition
+# allows is refused or clamped.
+JOB_TIME="${JOB_TIME:-08:00:00}"
 VERIFY_CPUS="${VERIFY_CPUS:-16}"
 VERIFY_MEM="${VERIFY_MEM:-64G}"
 VERIFY_TIME="${VERIFY_TIME:-00:15:00}"
@@ -100,7 +116,7 @@ else
   C_RESET=""; C_BLUE=""; C_GREEN=""; C_YELLOW=""; C_RED=""; C_DIM=""
 fi
 
-TOTAL_STEPS=10
+TOTAL_STEPS=9
 STEP=0
 
 print_header() {
@@ -188,8 +204,33 @@ pip_install() {
 # mail shows an interactive example on "normal", and a GPU project that ran
 # here used "gpu1", "gpulong" and "cpulong", which differ in the wall clock
 # they allow. Rather than guess, the list is read from Slurm.
+#
+# Slurm marks the default partition with a trailing asterisk, and that
+# asterisk is part of the field, so it is stripped before the name is used.
 gpu_partitions() {
-  sinfo -o '%P|%l|%G' 2>/dev/null | awk -F'|' '$3 ~ /gpu|GPU/ {print $1}'
+  sinfo -o '%P|%l|%G' 2>/dev/null \
+    | awk -F'|' 'tolower($0) ~ /gpu/ {sub(/\*$/, "", $1); print $1}' | sort -u
+}
+
+# The wall clock a partition allows, in minutes.
+#
+# A Slurm wall clock is written D-HH:MM:SS when it is a day or more and
+# HH:MM:SS when it is not, and MM:SS when it is under an hour.
+partition_minutes() {
+  printf '%s\n' "$1" | awk '{
+    clock = $0
+    days = 0
+    if (index(clock, "-") > 0) {
+      split(clock, parts, "-")
+      days = parts[1]
+      clock = parts[2]
+    }
+    count = split(clock, parts, ":")
+    if (count == 3) { h = parts[1]; m = parts[2]; s = parts[3] }
+    else if (count == 2) { h = 0; m = parts[1]; s = parts[2] }
+    else { h = 0; m = 0; s = parts[1] }
+    printf "%d\n", days * 1440 + h * 60 + m
+  }'
 }
 
 # The partition to use for GPU work.
@@ -263,8 +304,9 @@ print_info "account: ${USER}"
 
 if command -v sinfo >/dev/null 2>&1; then
   print_step "Partitions"
-  sinfo -o '%P|%a|%l|%D|%G' 2>/dev/null | while IFS='|' read -r p a l d g; do
-    printf '    %-12s nodes=%-4s time=%-12s %s\n' "${p}" "${d}" "${l}" "${g}"
+  printf '    %-12s %-12s %-16s %s\n' "PARTITION" "nodes=NODES" "time=TIMELIMIT" "GRES"
+  sinfo -o '%P|%D|%l|%G' 2>/dev/null | while IFS='|' read -r p d l g; do
+    printf '    %-12s %-12s %-16s %s\n' "${p}" "${d}" "${l}" "${g}"
   done || print_warning "sinfo did not return a partition list"
 fi
 
@@ -275,6 +317,31 @@ if [ -n "${GPU_PARTITION}" ]; then
 else
   print_warning "no partition with a GPU was found by sinfo"
   print_info "set VERIFY_PARTITION=<name> before running the batch job"
+fi
+
+# The wall clock the chosen partition allows, and the wall clock the batch job
+# asks for, are compared here rather than discovered when the job is refused.
+#
+# A request larger than the partition allows is either refused or clamped by
+# Slurm, and a job that is killed at the limit leaves an incomplete run
+# behind, so the two are worth putting next to each other before the run
+# starts rather than after it fails.
+if [ -n "${GPU_PARTITION}" ] && command -v sinfo >/dev/null 2>&1; then
+  PARTITION_LIMIT="$(sinfo -o '%P|%l' -p "${GPU_PARTITION}" 2>/dev/null \
+    | sed -n 's/^[^|]*|\([^|]*\)$/\1/p' | head -n 1)"
+  if [ -n "${PARTITION_LIMIT}" ]; then
+    ALLOWED_MINUTES="$(partition_minutes "${PARTITION_LIMIT}")"
+    REQUESTED_MINUTES="$(partition_minutes "${JOB_TIME:-08:00:00}")"
+    print_info "partition ${GPU_PARTITION} allows ${PARTITION_LIMIT}; the batch job asks for ${JOB_TIME:-08:00:00}"
+    if [ "${ALLOWED_MINUTES}" -gt 0 ] && [ "${REQUESTED_MINUTES}" -gt "${ALLOWED_MINUTES}" ]; then
+      print_warning "the batch job asks for more time than the partition allows."
+      print_warning "Slurm refuses such a request or clamps it, and a job that is"
+      print_warning "killed at the limit leaves an incomplete run behind."
+      print_warning "Either lower --time in scripts/run_pipeline_chui.sh or submit it to"
+      print_warning "a longer partition:"
+      print_warning "  sbatch --partition=<name> scripts/run_pipeline_chui.sh"
+    fi
+  fi
 fi
 
 if command -v jobmem >/dev/null 2>&1; then
@@ -718,6 +785,12 @@ ${C_BLUE}Next steps${C_RESET}
   # 2. run the pipeline as a batch job
   cd ${REPO_DIR}
   sbatch scripts/run_pipeline_chui.sh
+
+  # 2b. a different partition, if the one above is busy
+  # sbatch --partition=normal scripts/run_pipeline_chui.sh
+  # The partitions and their wall clocks are listed above. The batch job
+  # asks for ${JOB_TIME}, and the setup script has already checked that
+  # this fits inside the partition it chose.
 
   # 3. watch it
   squeue -u ${USER}

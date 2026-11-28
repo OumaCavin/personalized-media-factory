@@ -48,7 +48,20 @@ set -uo pipefail
 
 SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 REPO_DIR="${MEDIAGEN_REPO_DIR:-$(cd "${SCRIPT_PATH%/scripts/run_pipeline_chui.sh}" && pwd)}"
-SCRATCH_ROOT="${MEDIAGEN_SCRATCH_ROOT:-/scratch/lustre/users/${USER}/mediafactory}"
+
+# The scratch filesystem. The environment file written by setup_chui.sh sets
+# this, and it is the fallback for a job that is run by hand. The cluster
+# banner asks for the calculations to run from /scratch/lustre/users/$USER,
+# which is also linked as "scratch" in the home directory, so the two
+# spellings are the same place.
+if [ -z "${MEDIAGEN_SCRATCH_ROOT:-}" ]; then
+  if [ -d "${HOME}/scratch" ]; then
+    MEDIAGEN_SCRATCH_ROOT="${HOME}/scratch/mediafactory"
+  else
+    MEDIAGEN_SCRATCH_ROOT="/scratch/lustre/users/${USER}/mediafactory"
+  fi
+fi
+SCRATCH_ROOT="${MEDIAGEN_SCRATCH_ROOT}"
 CONDA_ENV_PATH="${MEDIAGEN_CONDA_ENV_PATH:-${SCRATCH_ROOT}/conda_local/envs/mediagen}"
 ENV_FILE="${MEDIAGEN_ENV_FILE:-${SCRATCH_ROOT}/chui_env.sh}"
 
@@ -379,6 +392,29 @@ else
   log "WARNING: this partition has no GPU, so the clip stage cannot run here."
   log "WARNING: submit the job to a GPU partition, for example:"
   log "WARNING:   sbatch --partition=gpulong scripts/run_pipeline_chui.sh"
+fi
+
+# The resources of the partition this job landed on.
+#
+# Every partition on this cluster carries L40S cards, but a cluster that also
+# has CPU-only partitions would fail at the clip stage with a CUDA error that
+# names the model rather than the scheduler, so the partition is checked
+# before the GPU is used. The name Slurm reports for the default partition
+# carries a trailing asterisk, and that asterisk is part of the field.
+if [ -n "${SLURM_JOB_PARTITION:-}" ] && command -v sinfo >/dev/null 2>&1; then
+  PARTITION_GRES="$(sinfo -o '%G' -p "${SLURM_JOB_PARTITION}" 2>/dev/null | head -n 1)"
+  if [ -n "${PARTITION_GRES}" ] && [ "${PARTITION_GRES}" != "(null)" ]; then
+    log "partition ${SLURM_JOB_PARTITION} resources: ${PARTITION_GRES}"
+    case "${PARTITION_GRES}" in
+      *gpu*|*GPU*) ;;
+      *)
+        fail "the partition ${SLURM_JOB_PARTITION} has no GPU in it: ${PARTITION_GRES}"
+        fail "submit the job to a GPU partition instead, for example:"
+        fail "  sbatch --partition=gpulong scripts/run_pipeline_chui.sh"
+        exit 1
+        ;;
+    esac
+  fi
 fi
 
 mkdir -p "${SCRATCH_ROOT}/logs" "${TMPDIR:-${SCRATCH_ROOT}/tmp}"
