@@ -119,7 +119,7 @@ scripts/                build the image, run the Job, re-derive the numbers
   run_pipeline_chui.sh  the KENET CHUI cluster batch job
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  68 tests, including cross checks against published results
+tests/                  80 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
@@ -187,8 +187,14 @@ at $0.15 per video, so the comparison stays like for like.
 sbatch scripts/run_pipeline_chui.sh
 
 # When it finishes, the same analysis reads your own measurements.
-./scripts/analyze.sh --metrics /scratch/lustre/users/$USER/mediafactory/runs/chui-<date>/metrics.json
+./scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
+
+Everything large goes to `~/scratch`, which is the cluster's
+`/scratch/lustre/users/$USER` linked into the home directory; the home
+directory keeps only the checkout. The setup script finds the GPU partitions
+with `sinfo` and checks the job's wall clock against the limit the partition
+allows.
 
 The steps are resumable, so a job that hits the wall clock can be submitted
 again and continues where it stopped. The walkthrough has the detail:

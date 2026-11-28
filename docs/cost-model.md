@@ -326,5 +326,5 @@ calculation answers.
 python -m mediagen analyze           # the clip stage at the regular price
 python -m mediagen analyze --price-per-hour 0.79
 python -m mediagen compare --runs ... # the GPU table
-python -m pytest tests -q            # 68 tests, including the cross checks
+python -m pytest tests -q            # 80 tests, including the cross checks
 ```
