@@ -1,13 +1,14 @@
 {
-  "snapshot_id": "per-call-api-prices-2026-11-23",
-  "read_at": "2026-11-23",
+  "snapshot_id": "per-call-api-prices-2026-11-29",
+  "read_at": "2026-11-29",
   "currency": "USD",
-  "note": "Per call APIs bill per output unit, not per GPU second: per image, per megapixel, or per video second. A self hosted run is compared against these on a per asset basis.",
+  "note": "Per call APIs bill per output unit, not per GPU second: per image, per megapixel, or per video second. A self hosted run is compared against these on a per asset basis. Each service carries the date its own price was last confirmed; the file is the merged snapshot of all of them.",
   "services": [
     {
       "service": "fal.ai",
       "endpoint_id": "fal-ai/wan/v2.2-a14b/image-to-video",
       "model": "Wan v2.2 A14B (image to video)",
+      "matches_model": "Wan-AI/Wan2.2-I2V-A14B-Diffusers",
       "unit": "video second",
       "frames_per_video_second": 16,
       "rates": [
@@ -22,8 +23,25 @@
     },
     {
       "service": "fal.ai",
+      "endpoint_id": "fal-ai/wan/v2.2-5b/image-to-video",
+      "model": "Wan v2.2 5B (image to video)",
+      "matches_model": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+      "unit": "video",
+      "frames_per_video_second": 24,
+      "price_per_video": 0.15,
+      "max_num_frames": 161,
+      "min_num_frames": 17,
+      "resolutions": ["580p", "720p"],
+      "source_url": "https://fal.ai/models/fal-ai/wan/v2.2-5b/image-to-video",
+      "read_at": "2026-11-29",
+      "is_primary_comparison": false,
+      "note": "The per call equivalent of the L40S run, and the same model as it, so that comparison is a model comparison too. The price is flat per video and not per second: the endpoint sells up to 161 frames, which is 6.7 s at 24 fps, for $0.15. A 121 frame clip at 24 fps is 5.04 s and is inside that range. The endpoint only offers 580p and 720p and does not price by resolution, so the flat price is the whole price of a clip at any of them."
+    },
+    {
+      "service": "fal.ai",
       "endpoint_id": "fal-ai/sana",
       "model": "Sana (text to image)",
+      "matches_model": "Efficient-Large-Model/Sana_1600M_1024px_diffusers",
       "unit": "megapixel",
       "price_per_megapixel": 0.001,
       "source_url": "https://fal.ai/models/fal-ai/sana",
