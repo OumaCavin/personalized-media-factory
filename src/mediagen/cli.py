@@ -23,9 +23,11 @@ from typing import Any
 from mediagen import costs, metrics as metrics_mod, records, spotprice
 from mediagen.specs import (
     ASSET_MODALITY,
+    DEFAULT_PROFILE,
     H100,
     IMAGE_SETTINGS,
     INTERMEDIATE_MODALITY,
+    PROFILES,
     SANA,
     VIDEO_SETTINGS,
     WAN_I2V,
@@ -40,7 +42,7 @@ DEFAULT_METRICS = (
     / "course_h100_20kids_2026-11-14.json"
 )
 DEFAULT_PRICES = REPO_ROOT / "data" / "prices" / "nebius_2026-11-23.json"
-DEFAULT_API_PRICES = REPO_ROOT / "data" / "prices" / "per_call_api_2026-11-23.json"
+DEFAULT_API_PRICES = REPO_ROOT / "data" / "prices" / "per_call_api_2026-11-29.json"
 DEFAULT_STARTUP = (
     REPO_ROOT
     / "data"
@@ -95,6 +97,37 @@ def _find_api_service(api_prices: dict[str, Any], endpoint_id: str) -> dict[str,
     raise KeyError(f"no price for endpoint {endpoint_id!r} in the API snapshot")
 
 
+def _select_api_service(
+    document: dict[str, Any], api_prices: dict[str, Any], args: argparse.Namespace
+) -> tuple[dict[str, Any], int, int]:
+    """Pick the per call API to compare a run against.
+
+    The comparison is only a model comparison when both sides run the same
+    model, so the endpoint is chosen by the clip model the run actually used.
+    A run that says nothing about its clip model falls back to the endpoint
+    named on the command line and to the default video settings.
+
+    The clip length comes from the run as well, because the two models have
+    different frame counts and different frame rates.
+    """
+    config = document.get("config") or {}
+    clip_model = str(config.get("clip_model") or "")
+    repo_id = clip_model.split("@", 1)[0]
+    video = config.get("video") or {}
+    for entry in api_prices.get("services", []):
+        if entry.get("matches_model") and entry["matches_model"] == repo_id:
+            return (
+                entry,
+                int(video.get("num_frames", VIDEO_SETTINGS.num_frames)),
+                int(video.get("fps", VIDEO_SETTINGS.fps)),
+            )
+    return (
+        _find_api_service(api_prices, args.api_endpoint),
+        VIDEO_SETTINGS.num_frames,
+        VIDEO_SETTINGS.fps,
+    )
+
+
 def _fmt_usd(value: float, places: int = 6) -> str:
     return f"${value:.{places}f}"
 
@@ -118,11 +151,24 @@ def cmd_plan(args: argparse.Namespace) -> int:
         f"illustration: {SANA.pinned_id} at {IMAGE_SETTINGS.width}x{IMAGE_SETTINGS.height}, "
         f"{IMAGE_SETTINGS.num_inference_steps} steps"
     )
+    profile = PROFILES[DEFAULT_PROFILE]
+    video = profile.video
     print(
-        f"clip        : {WAN_I2V.pinned_id} at {VIDEO_SETTINGS.width}x{VIDEO_SETTINGS.height}, "
-        f"{VIDEO_SETTINGS.num_frames} frames at {VIDEO_SETTINGS.fps} fps "
-        f"({VIDEO_SETTINGS.video_seconds} s)"
+        f"clip        : {profile.clip_model.pinned_id} at {video.width}x{video.height}, "
+        f"{video.num_frames} frames at {video.fps} fps "
+        f"({video.video_seconds:.4f} s), {video.num_inference_steps} steps"
     )
+    print(
+        f"asset       : {ASSET_MODALITY}, the intermediate frame is {INTERMEDIATE_MODALITY}"
+    )
+    print()
+    print("run profiles:")
+    for key in sorted(PROFILES):
+        other = PROFILES[key]
+        print(
+            f"  {key:5s} {other.gpu:24s} {other.clip_model.repo_id} "
+            f"({other.clip_model.key})"
+        )
     return 0
 
 
@@ -149,31 +195,31 @@ def _resolve_startup(document: dict[str, Any], args: argparse.Namespace) -> floa
 
 def _analysis_inputs(
     args: argparse.Namespace,
-) -> tuple[dict[str, Any], float, float, metrics_mod.Provenance, float]:
+) -> tuple[dict[str, Any], float, float, metrics_mod.Provenance, float, dict[str, Any]]:
     document, provenance = metrics_mod.load_metrics(args.metrics)
     prices = _load_json(Path(args.prices))
     api_prices = _load_json(Path(args.api_prices))
     gpu = _find_gpu_price(prices, args.platform)
     price = float(args.price_per_hour if args.price_per_hour is not None else gpu["on_demand_per_hour"])
-    service = _find_api_service(api_prices, args.api_endpoint)
+    service, num_frames, fps = _select_api_service(document, api_prices, args)
     api_price = costs.api_price_for_clip(
         service,
-        num_frames=VIDEO_SETTINGS.num_frames,
-        fps=VIDEO_SETTINGS.fps,
+        num_frames=num_frames,
+        fps=fps,
         resolution=args.resolution,
     )
     startup = _resolve_startup(document, args)
-    return document, price, api_price, provenance, startup
+    return document, price, api_price, provenance, startup, service
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
-    document, price, api_price, provenance, startup = _analysis_inputs(args)
+    document, price, api_price, provenance, startup, service = _analysis_inputs(args)
     metrics_mod.warn_if_not_own_run(provenance)
 
     print(f"metrics : {args.metrics}")
     print(f"gpu     : {document.get('gpu')} ({document.get('platform')}, {document.get('region')})")
     print(f"price   : {_fmt_usd(price, 2)} per GPU hour")
-    print(f"api     : {_fmt_usd(api_price)} per asset\n")
+    print(f"api     : {_fmt_usd(api_price)} per asset ({service['endpoint_id']})\n")
 
     for step in args.step:
         analysis = costs.analyze_step(
@@ -204,9 +250,20 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 # report
 # --------------------------------------------------------------------------
 def cmd_report(args: argparse.Namespace) -> int:
-    document, price, api_price, provenance, startup = _analysis_inputs(args)
-    api_prices = _load_json(Path(args.api_prices))
-    service = _find_api_service(api_prices, args.api_endpoint)
+    document, price, api_price, provenance, startup, service = _analysis_inputs(args)
+    clip_model = str((document.get("config") or {}).get("clip_model") or WAN_I2V.pinned_id)
+    profile_key = str((document.get("config") or {}).get("profile") or "")
+    if profile_key == "l40s" or document.get("platform") == "gpu-l40s-a":
+        run_shape = (
+            "Batch job. One Slurm job on a shared HPC cluster: one node, one "
+            "L40S, one model load per model, ten generations. The weights are "
+            "already on the shared filesystem, so there is no image to pull"
+        )
+    else:
+        run_shape = (
+            "Job. One Nebius Serverless AI Job: one startup, one model load "
+            "per model, ten generations"
+        )
     clip = costs.analyze_step(
         document,
         step=args.step[0],
@@ -260,13 +317,13 @@ def cmd_report(args: argparse.Namespace) -> int:
     )
     print("| Question | Answer |")
     print("| --- | --- |")
-    print(f"| Which model | {WAN_I2V.repo_id} ({WAN_I2V.modality}), revision "
-          f"`{WAN_I2V.revision}`, fed by a Sana illustration "
+    clip_repo, _, clip_revision = clip_model.partition("@")
+    print(f"| Which model | {clip_repo} (image to video), revision "
+          f"`{clip_revision}`, fed by a Sana illustration "
           f"(`{SANA.repo_id}`, revision `{SANA.revision}`). Both Apache-2.0 |")
     print(f"| Which modality | {ASSET_MODALITY}. The intermediate frame is "
           f"{INTERMEDIATE_MODALITY} |")
-    print("| How did you run it | Job. One Nebius Serverless AI Job: one "
-          "startup, one model load per model, ten generations |")
+    print(f"| How did you run it | {run_shape} |")
     print(f"| Which GPU | {document.get('gpu')} ({document.get('platform')}, "
           f"{document.get('region')}) |")
     print(f"| Median generation time per asset | {clip.median_s:.1f} s for the "

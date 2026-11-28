@@ -202,9 +202,19 @@ def api_price_for_clip(
 ) -> float:
     """What a per call API charges for one clip of this length.
 
-    The per call APIs bill video seconds and count ``fps`` frames as one
-    second, so the price is ``frames / fps`` times the per second rate.
+    Two shapes of price exist and both are handled here.
+
+    A per second price is multiplied by the length of the clip. These APIs bill
+    video seconds and count ``fps`` frames as one second, so the price is
+    ``frames / fps`` times the per second rate.
+
+    A flat per video price is taken as it is. The endpoint that sells the
+    smaller Wan model prices a whole clip, not a second of it, so there is no
+    length to multiply.
     """
+    flat = service_entry.get("price_per_video")
+    if flat is not None:
+        return float(flat)
     rate = None
     for candidate in service_entry.get("rates", []):
         if candidate.get("resolution") == resolution:
