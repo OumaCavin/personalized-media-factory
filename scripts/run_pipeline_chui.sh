@@ -417,6 +417,22 @@ if [ -n "${SLURM_JOB_PARTITION:-}" ] && command -v sinfo >/dev/null 2>&1; then
   fi
 fi
 
+# The partition the setup script chose and the one this job landed on.
+#
+# A Slurm directive is read when the job is submitted, so the job cannot pick
+# its own partition: the header asks for one and the setup script records the
+# one it found. When they differ, the wall clock of the partition the job is
+# on is the one that applies, and the setup script's check was made against
+# the other one.
+if [ -n "${MEDIAGEN_GPU_PARTITION:-}" ] && [ -n "${SLURM_JOB_PARTITION:-}" ]; then
+  if [ "${MEDIAGEN_GPU_PARTITION}" != "${SLURM_JOB_PARTITION}" ]; then
+    log "WARNING: the setup script chose ${MEDIAGEN_GPU_PARTITION} and this job is on"
+    log "WARNING: ${SLURM_JOB_PARTITION}. The wall clock of ${SLURM_JOB_PARTITION} is"
+    log "WARNING: the one that applies. To use the partition the setup chose:"
+    log "WARNING:   sbatch --partition=${MEDIAGEN_GPU_PARTITION} scripts/run_pipeline_chui.sh"
+  fi
+fi
+
 mkdir -p "${SCRATCH_ROOT}/logs" "${TMPDIR:-${SCRATCH_ROOT}/tmp}"
 
 log "free space:"
