@@ -100,7 +100,7 @@ to keep a server warm, and a Job stops billing the moment the batch is done.
 
 ```text
 src/mediagen/          the package
-  specs.py              pinned models, GPU platforms and generation settings
+  specs.py              pinned models, GPU platforms, run profiles and settings
   records.py            the ten origins and the prompts built from them
   worker.py             the GPU worker that runs inside the Job
   metrics.py            the metrics schema and the provenance rules
@@ -114,7 +114,12 @@ data/
   house-rules.json      the rules 'mediagen verify' checks the repository against
 docker/                 the worker image
 scripts/                build the image, run the Job, re-derive the numbers
-tests/                  45 tests, including cross checks against published results
+  run_job.sh            the Nebius Serverless AI Job
+  setup_chui.sh         the KENET CHUI cluster setup
+  run_pipeline_chui.sh  the KENET CHUI cluster batch job
+  fetch_weights.py      the model weights, fetched where there is internet
+  analyze.sh            re-derive every number in docs/ from the data files
+tests/                  68 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
@@ -163,6 +168,31 @@ python -m mediagen annotate-startup --metrics <metrics.json> \
 # Now every number above is your own.
 python -m mediagen analyze --metrics <metrics.json>
 ```
+
+### Or on the KENET CHUI cluster
+
+The same worker, the same metrics file and the same cost engine, run as a
+Slurm batch job on a shared cluster instead of as a Nebius Job. The clip model
+changes, because Wan2.2-I2V-A14B asks for 80 GB of VRAM and a KENET L40S has
+48 GB: the 48 GB path uses Wan2.2-TI2V-5B, which the course measured on an
+L40S at 157.49 s per clip and a 27.89 GB peak. fal.ai sells that same model
+at $0.15 per video, so the comparison stays like for like.
+
+```bash
+# On the login node: build the environment and fetch the weights. The compute
+# nodes have no route out to the internet, so the weights are fetched here.
+./scripts/setup_chui.sh
+
+# Submit the batch job.
+sbatch scripts/run_pipeline_chui.sh
+
+# When it finishes, the same analysis reads your own measurements.
+./scripts/analyze.sh --metrics /scratch/lustre/users/$USER/mediafactory/runs/chui-<date>/metrics.json
+```
+
+The steps are resumable, so a job that hits the wall clock can be submitted
+again and continues where it stopped. The walkthrough has the detail:
+[Running on the KENET CHUI cluster](docs/module-1-walkthrough.md#running-on-the-kenet-chui-cluster).
 
 ## The cost model in one box
 
