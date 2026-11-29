@@ -434,16 +434,27 @@ keeps only the checkout, because the cluster asks for nothing large to be
 stored at home and the home quota is a few hundred megabytes.
 
 ```bash
-# 1. on the login node: build the environment and fetch the weights
-cd ~/personalized-media-factory
+# 1. clone the repository into your workspace folder.
+#    The repository is public, so no token goes into the URL and none is
+#    written to .git/config in your home directory on a shared cluster.
+cd /home/$USER
+git clone https://github.com/OumaCavin/personalized-media-factory.git \
+  personalized-media-factory-workspace
+
+# 2. on the login node: build the environment and fetch the weights
+cd personalized-media-factory-workspace
 ./scripts/setup_chui.sh
 
-# 2. submit the batch job
+# 3. submit the batch job
 sbatch scripts/run_pipeline_chui.sh
 
-# 3. when it finishes, turn the measurements into the cost table
+# 4. when it finishes, turn the measurements into the cost table
 scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
+
+The workspace folder can be called anything: both cluster scripts find the
+repository relative to their own path, so the name is yours to choose, and a
+test in `tests/test_chui_scripts.py` checks that.
 
 The setup script does the things a cluster needs and a laptop does not:
 

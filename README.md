@@ -119,7 +119,7 @@ scripts/                build the image, run the Job, re-derive the numbers
   run_pipeline_chui.sh  the KENET CHUI cluster batch job
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  84 tests, including cross checks against published results
+tests/                  86 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
@@ -179,16 +179,28 @@ L40S at 157.49 s per clip and a 27.89 GB peak. fal.ai sells that same model
 at $0.15 per video, so the comparison stays like for like.
 
 ```bash
-# On the login node: build the environment and fetch the weights. The compute
-# nodes have no route out to the internet, so the weights are fetched here.
+# 1. Clone the repository into your workspace folder.
+#    The repository is public, so no token goes into the URL and none is
+#    written to .git/config in your home directory on a shared cluster.
+cd /home/$USER
+git clone https://github.com/OumaCavin/personalized-media-factory.git \
+  personalized-media-factory-workspace
+
+# 2. On the login node: build the environment and fetch the weights. The
+#    compute nodes have no route out to the internet, so the weights are
+#    fetched here.
+cd personalized-media-factory-workspace
 ./scripts/setup_chui.sh
 
-# Submit the batch job.
+# 3. Submit the batch job.
 sbatch scripts/run_pipeline_chui.sh
 
-# When it finishes, the same analysis reads your own measurements.
+# 4. When it finishes, the same analysis reads your own measurements.
 ./scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
+
+The workspace folder can be called anything: both cluster scripts find the
+repository relative to their own path, so the name is yours to choose.
 
 Everything large goes to `~/scratch`, which is the cluster's
 `/scratch/lustre/users/$USER` linked into the home directory; the home
