@@ -160,7 +160,7 @@ a different per call price.
 | --- | --- | --- |
 | Clip model | `Wan2.2-I2V-A14B-Diffusers`, 27B, needs 80 GB | `Wan2.2-TI2V-5B-Diffusers`, 5B, 27.89 GB peak |
 | Clip length | 81 frames at 16 fps, 5.06 s | 121 frames at 24 fps, 5.04 s |
-| Median clip | 76.675 s | 157.49 s |
+| Median clip | 76.675 s | 186.305 s (own run; the course published 157.49 s) |
 | Per call API | `fal-ai/wan/v2.2-a14b/image-to-video`, $0.2025 | `fal-ai/wan/v2.2-5b/image-to-video`, **$0.15 flat** |
 
 The A14B model asks for at least 80 GB of VRAM, so it never fits a 48 GB
@@ -169,54 +169,74 @@ call endpoint at $0.15 for a whole clip, so the comparison stays a model
 comparison rather than a quality comparison. The 5.04 s clip is inside the
 endpoint's 161 frame limit.
 
-The per asset marginal cost at the L40S on demand price:
+The per asset marginal cost at the L40S on demand price, from the own run on
+the KENET CHUI cluster:
 
 ```text
-c = 157.49 s x $1.35 / 3600        = $0.059059 per asset
-c = 157.49 s x $1.5484 / 3600      = $0.067738 per asset
+c = 186.305 s x $1.35 / 3600        = $0.069864 per asset
+c = 186.305 s x $1.5484 / 3600      = $0.080132 per asset
 ```
 
-The clip takes twice as long as on the H100, 157.49 s against 76.675 s, and
-still costs **less** per asset than the H100's $0.095844, because the L40S is
-more than three times cheaper per GPU hour. Speed is not the thing to look
-at: price times time is.
+The clip takes more than twice as long as on the H100, 186.305 s against
+76.675 s, and still costs **less** per asset than the H100's $0.095844,
+because the L40S is more than three times cheaper per GPU hour. Speed is not
+the thing to look at: price times time is.
 
 The fixed cost is where the two paths really separate. On Nebius it was
 1,203.7 s, made of a 157.7 s startup and a 1,046 s weight download. On a
 shared cluster the weights are already on the filesystem, so the download is
-gone and the startup is the few seconds between the job starting and the
-worker launching. What is left in `F` is the load of the weights into GPU
-memory, and the course has not published that number for this model, so the
-breakeven is shown against the load time rather than as a single figure:
+gone and what is left in `F` is the startup and the load of the weights into
+GPU memory.
 
-| Load of the clip model | `F` at $1.35/h | Breakeven N at $1.35/h | `F` at $1.5484/h | Breakeven N at $1.5484/h |
-| ---: | ---: | ---: | ---: | ---: |
-| 120 s | $0.0469 | 1 | $0.0538 | 1 |
-| 300 s | $0.1144 | 2 | $0.1312 | 2 |
-| 600 s | $0.2269 | 3 | $0.2602 | 4 |
+**The load time was the one input the course does not publish for this model
+on this card**, and the run that measures it is the run that produces the
+breakeven to submit. The own run measured it:
 
-The startup in those rows is 5 s, which is what a job on a cluster with warm
-weights actually spends between starting and launching the worker.
+| Quantity | Measured |
+| --- | ---: |
+| Startup, job started to worker launched | 105 s |
+| Load of the Sana illustration model | 62.406 s |
+| Load of the clip model into GPU memory | 147.566 s |
+| Median clip | 186.305 s |
 
-Read that table as the answer to the question the H100 table raises one
-section earlier, where the optimisation target inverts with the batch size.
-Here the fixed part is small enough that the breakeven is one to four assets
-whatever the load time, because the API price of $0.15 is more than twice the
-marginal cost of $0.059. **A shared cluster with warm weights beats the per
-call API from the second asset, and the batch size stops being the thing that
-decides it.**
+so `F` is 252.566 s of fixed time:
 
-Two cautions on those figures. The load time is the one input that has to be
-measured, and the run that measures it is the run that produces the breakeven
-to submit. And the dollar figures are an estimate against the published
-Nebius rate for a comparable GPU, which is what the course asks for on a
-run that is not on Nebius, not an invoice.
+```text
+F = (105 s + 147.566 s) x $1.35 / 3600      = $0.094712 per run
+F = (105 s + 147.566 s) x $1.5484 / 3600    = $0.108631 per run
+```
+
+| N assets per run | Cost per asset at $1.35/h | Cost per asset at $1.5484/h |
+| ---: | ---: | ---: |
+| 1 | $0.164577 | $0.188763 |
+| 10 | $0.079336 | $0.090995 |
+| 100 | $0.070811 | $0.081218 |
+| 1000 | $0.069959 | $0.080240 |
+
+**The breakeven is 2 assets per run at both prices.** Read that against the
+question the H100 table raises one section earlier, where the optimisation
+target inverts with the batch size. Here the fixed part is small enough that
+the breakeven is one or two assets whatever the load time, because the API
+price of $0.15 is more than twice the marginal cost of $0.069864. **A shared
+cluster with warm weights beats the per call API from the second asset, and
+the batch size stops being the thing that decides it.**
+
+Before the own run, that section could only give a range, because the load
+time was unknown: a table of breakevens against plausible loads of 120 s,
+300 s and 600 s. The range was wide enough to matter, and it turned on the
+difference between one asset and four. The measurement closed it.
+
+Two cautions on those figures. The load time had to be measured, and the
+figures above are from the run in `data/own_runs/`, not from the course's
+published data. And the dollar figures use the published Nebius rate for a
+comparable GPU, which is what the course asks for on a run that is not on
+Nebius, not an invoice.
 
 The L40S on demand price is quoted twice by Nebius: $1.35 in the per platform
 compute pricing table and "from $1.55" on the marketing price list. The
 course's own lesson quotes $1.5484 per hour, read on 11 November 2026. Both
-are in the table above because the difference moves the breakeven by one
-asset at a 600 s load.
+are in the tables above because the difference moves the cost per asset, and
+at the lower preemptible rate the breakeven falls to a single asset.
 
 ## What the projection leaves out
 
