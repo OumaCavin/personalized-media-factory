@@ -97,6 +97,11 @@ VERIFY_TIME="${VERIFY_TIME:-00:15:00}"
 RECREATE_ENV="${RECREATE_ENV:-0}"
 SKIP_GPU_CHECK="${SKIP_GPU_CHECK:-0}"
 RUN_TESTS="${RUN_TESTS:-1}"
+
+# How many times the weight transfer is attempted. The Hub library keeps what
+# it has already fetched, so an attempt after a broken one continues rather
+# than starting again.
+FETCH_ATTEMPTS="${FETCH_ATTEMPTS:-3}"
 WITH_WEIGHTS="${WITH_WEIGHTS:-1}"
 MODULE_TORCH="${MODULE_TORCH:-0}"
 
@@ -802,8 +807,29 @@ if [ "${WITH_WEIGHTS}" = "1" ]; then
   esac
 
   print_step "Downloading the model weights (about 60 GB, on this node)"
+  # The transfer is retried, because it is a long one over a route that a
+  # shared cluster can cut. The Hub library keeps what it has already
+  # fetched, so an attempt that starts again continues from where the last
+  # one stopped rather than from the beginning. A transfer that died at two
+  # gigabytes out of nineteen is not a failure of the setup, it is a
+  # transfer that needs another go.
   FETCH_STATUS=0
-  python "${REPO_DIR}/scripts/fetch_weights.py" || FETCH_STATUS=$?
+  FETCH_ATTEMPT=1
+  while [ "${FETCH_ATTEMPT}" -le "${FETCH_ATTEMPTS}" ]; do
+    FETCH_STATUS=0
+    python "${REPO_DIR}/scripts/fetch_weights.py" || FETCH_STATUS=$?
+    if [ "${FETCH_STATUS}" -eq 0 ]; then
+      break
+    fi
+    if [ "${FETCH_ATTEMPT}" -ge "${FETCH_ATTEMPTS}" ]; then
+      break
+    fi
+    print_warning "the transfer was interrupted (exit ${FETCH_STATUS})."
+    print_warning "What has already been fetched is kept, so the next attempt"
+    print_warning "continues from where this one stopped."
+    print_warning "attempt ${FETCH_ATTEMPT} of ${FETCH_ATTEMPTS}"
+    FETCH_ATTEMPT=$(( FETCH_ATTEMPT + 1 )) || true
+  done
   if [ "${FETCH_STATUS}" -ne 0 ]; then
     print_error "The model weights could not be fetched (exit ${FETCH_STATUS})."
     print_error ""
@@ -816,6 +842,21 @@ if [ "${WITH_WEIGHTS}" = "1" ]; then
     print_error "  cd ${REPO_DIR}"
     print_error "  source ${ENV_FILE}"
     print_error "  python scripts/fetch_weights.py"
+    print_error ""
+    print_error "A transfer of sixty gigabytes can outlive the shell that started it."
+    print_error "Run it detached, so that a closed session does not end it, and it"
+    print_error "writes to a log you can follow:"
+    print_error ""
+    print_error "  nohup python scripts/fetch_weights.py \\"
+    print_error "    > ${SCRATCH_ROOT}/logs/fetch_weights.log 2>&1 &"
+    print_error ""
+    print_error "  tail -f ${SCRATCH_ROOT}/logs/fetch_weights.log"
+    print_error ""
+    print_error "An anonymous download is rate limited, which makes it likelier to be"
+    print_error "cut. A free Hugging Face account and its token make it steadier."
+    print_error "Export the token in the shell, never in the repository:"
+    print_error ""
+    print_error "  export HF_TOKEN=hf_..."
     die "The model weights cannot be fetched from this node."
   fi
   print_success "The weights are in place"
