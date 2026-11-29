@@ -73,6 +73,13 @@ STAGES="${STAGES:-illustration,first_frame,clip}"
 FORCE="${FORCE:-0}"
 CPU_OFFLOAD="${CPU_OFFLOAD:-0}"
 
+# How many times a job that landed on a node without a usable card may
+# submit itself again. The count is carried in the environment of the new
+# job, so it is the number of times that one chain has tried, not the
+# number of times any job has tried.
+RESUBMIT_ATTEMPTS="${RESUBMIT_ATTEMPTS:-3}"
+RESUBMIT_ATTEMPT="${RESUBMIT_ATTEMPT:-1}"
+
 OUT_DIR="${SCRATCH_ROOT}/runs/${RUN_ID}"
 METRICS="${OUT_DIR}/metrics.json"
 
@@ -451,6 +458,58 @@ log "python: $(command -v python 2>/dev/null) $(python --version 2>&1)"
 # A node where nvidia-smi is not on PATH at all is a different matter. The
 # driver may still be reachable through the library, so the run continues
 # and the stages are the judge.
+# The nodes whose driver could not see a card, one per line. A node that
+# fails this check is written here, and every later submission leaves it
+# out.
+BROKEN_NODES_FILE="${SCRATCH_ROOT}/broken_nodes"
+
+# Submit this job again, without the nodes that have already failed.
+#
+# A shared cluster keeps its broken nodes in the pool, so a job that lands
+# on one dies and the next submission lands on the same one again. Having
+# to exclude it by hand on every attempt is a trap, and the evidence that
+# says which node it was is in the log of a job that has already ended.
+#
+# The attempt is capped, so a cluster where nothing works stops after a
+# few tries rather than looping, and the count is carried in the
+# environment of the new job rather than in a file, so two jobs cannot
+# extend each other's reach.
+resubmit_elsewhere() {
+  local node="${SLURM_JOB_NODELIST:-}"
+  local attempt="${RESUBMIT_ATTEMPT:-1}"
+  local max_attempts="${RESUBMIT_ATTEMPTS:-3}"
+  local excludes=""
+  local output=""
+
+  [ -n "${node}" ] || return 1
+  # The chain may try MAX_ATTEMPTS times in all, so it may go on only
+  # while the next attempt is still one of them.
+  [ "$(( attempt + 1 ))" -le "${max_attempts}" ] || return 1
+  command -v sbatch >/dev/null 2>&1 || return 1
+  command -v python >/dev/null 2>&1 || return 1
+
+  touch "${BROKEN_NODES_FILE}" 2>/dev/null || return 1
+  if ! grep -qxF "${node}" "${BROKEN_NODES_FILE}" 2>/dev/null; then
+    printf '%s\n' "${node}" >> "${BROKEN_NODES_FILE}" 2>/dev/null || return 1
+  fi
+
+  excludes="$(tr '\n' ',' < "${BROKEN_NODES_FILE}" 2>/dev/null \
+    | tr ' ' ',' | sed 's/,*$//')"
+  [ -n "${excludes}" ] || return 1
+
+  log "this node cannot run the job, so it is submitted again without it"
+  log "excluded nodes: ${excludes}"
+  output="$(RESUBMIT_ATTEMPT=$(( attempt + 1 )) \
+    sbatch --export=ALL,RESUBMIT_ATTEMPT=$(( attempt + 1 )) \
+           --exclude="${excludes}" \
+           "${REPO_DIR}/scripts/run_pipeline_chui.sh" 2>&1)" || {
+    fail "the job could not be submitted again: ${output}"
+    return 1
+  }
+  log "${output}"
+  return 0
+}
+
 if command -v nvidia-smi >/dev/null 2>&1; then
   GPU_LIST="$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>&1 | tr '\n' ' ')"
   log "GPU: ${GPU_LIST}"
@@ -458,8 +517,18 @@ if command -v nvidia-smi >/dev/null 2>&1; then
     *"No devices"*|*"NVML"*|*"Failed to initialize"*|*"couldn't communicate"*)
       fail "the driver on this node reports no usable GPU: ${GPU_LIST}"
       fail "node: ${SLURM_JOB_NODELIST:-unknown}"
+      # What the allocation said, what the environment said, and what the
+      # node actually exposed. A card that Slurm counted but the container
+      # cannot see, and a card that the driver cannot open, look the same
+      # from the outside, and these three lines tell them apart.
+      fail "CUDA_VISIBLE_DEVICES: ${CUDA_VISIBLE_DEVICES:-unset}"
+      fail "Slurm allocation: ${SLURM_JOB_GRES:-none}"
+      fail "device nodes: $(ls /dev/nvidia* 2>/dev/null | tr '\n' ' ')"
       fail "The card or the driver of that node is not healthy, and every stage"
       fail "needs a working GPU, so there is nothing this job can do here."
+      if resubmit_elsewhere; then
+        exit 0
+      fi
       fail "Submit it again and let it land on another node, or name the node"
       fail "to skip:"
       fail "  sbatch --exclude=${SLURM_JOB_NODELIST:-<node>} scripts/run_pipeline_chui.sh"
