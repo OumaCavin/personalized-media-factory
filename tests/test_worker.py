@@ -142,3 +142,74 @@ def test_the_startup_can_be_supplied_from_outside(tmp_path):
         startup_s=4.5,
     )
     assert document["startup_s"] == 4.5
+
+
+def test_a_job_that_only_finds_the_work_done_keeps_the_startup_of_the_job_that_worked(
+    tmp_path,
+):
+    """A job that skips every stage must not report its own startup.
+
+    This is what happened on the cluster. Job 63500 did the work and its startup
+    was 105 s. The later job 63564 found every stage on disk, wrote the metrics
+    file again, and put its own startup of 93 s in it. The file then described
+    a startup that no work had paid for, and the cost model read that number.
+    The startup in the file has to be the one of the job that produced the
+    measurements.
+    """
+    _illustrations(tmp_path, count=1)
+    worker.run(
+        RECORDS,
+        tmp_path,
+        limit=1,
+        steps=("first_frame",),
+        profile_key="l40s",
+        startup_s=105.0,
+    )
+    on_disk = json.loads((tmp_path / "metrics.json").read_text(encoding="utf-8"))
+    assert on_disk["startup_s"] == 105.0
+
+    later = worker.run(
+        RECORDS,
+        tmp_path,
+        limit=1,
+        steps=("first_frame",),
+        profile_key="l40s",
+        startup_s=93.0,
+        resume=True,
+    )
+    assert later["startup_s"] == 105.0
+    on_disk = json.loads((tmp_path / "metrics.json").read_text(encoding="utf-8"))
+    assert on_disk["startup_s"] == 105.0
+
+
+def test_a_resumed_job_that_does_work_reports_its_own_startup(tmp_path):
+    """The rule is about the work, not about the job being later.
+
+    A job that picks the run up and does a stage is the job that paid the
+    startup for that stage, so its own startup is the one that belongs in the
+    file.
+    """
+    _illustrations(tmp_path, count=1)
+    worker.run(
+        RECORDS,
+        tmp_path,
+        limit=1,
+        steps=("first_frame",),
+        profile_key="l40s",
+        startup_s=105.0,
+    )
+    for path in (tmp_path / "cards").glob("*/first_frame.png"):
+        path.unlink()
+
+    later = worker.run(
+        RECORDS,
+        tmp_path,
+        limit=1,
+        steps=("first_frame",),
+        profile_key="l40s",
+        startup_s=93.0,
+        resume=True,
+    )
+    assert later["startup_s"] == 93.0
+    on_disk = json.loads((tmp_path / "metrics.json").read_text(encoding="utf-8"))
+    assert on_disk["startup_s"] == 93.0

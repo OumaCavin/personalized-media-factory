@@ -349,6 +349,10 @@ def run(
     except Exception as exc:  # pragma: no cover - torch is absent off-GPU
         document["env"] = {"error": repr(exc)}
 
+    # The stages this invocation actually runs. A stage that is skipped because
+    # its outputs are already on disk is not in this list.
+    executed: list[str] = []
+
     try:
         for stage in steps:
             if resume and _stage_is_complete(out, records, stage):
@@ -362,6 +366,7 @@ def run(
                     "so the stage runs again",
                     flush=True,
                 )
+            executed.append(stage)
             if stage == "illustration":
                 _run_illustration_stage(records, out, document)
             elif stage == "first_frame":
@@ -378,6 +383,14 @@ def run(
         document["finished_at"] = _now()
         elapsed = round(time.perf_counter() - started, 3)
         if previous is not None:
+            if not executed and previous.get("startup_s") is not None:
+                # This invocation ran no stage at all: every output was already
+                # on disk. The startup that belongs in the metrics file is the
+                # one of the job that produced the measurements, not the one of
+                # a job that only looked at the disk and left. A job that
+                # starts later has a different startup, and writing that one
+                # here would price the run with a number that no work paid.
+                document["startup_s"] = previous["startup_s"]
             # The assets and the wall clock of the earlier stages are carried
             # forward, and an asset that was made again replaces the old
             # record of itself rather than being listed twice.
