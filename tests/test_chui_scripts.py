@@ -238,3 +238,38 @@ def test_a_symlink_in_the_checkout_does_not_dirty_the_tree():
         assert "logs" not in result.stdout
     finally:
         link.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("script", ["setup_chui.sh", "run_pipeline_chui.sh"])
+def test_the_repository_is_found_from_any_directory_name(script):
+    """The checkout can be called whatever it is called.
+
+    The cluster workspace is a clone of this repository, and the name of
+    that clone is the user's choice. Both cluster scripts find the
+    repository relative to their own path, so a workspace called
+    "personalized-media-factory-workspace" works exactly as well as any
+    other name.
+    """
+    text = (REPO_ROOT / "scripts" / script).read_text(encoding="utf-8")
+    if script == "setup_chui.sh":
+        start = text.index('SCRIPT_DIR="$(cd')
+        end = text.index('print_success "Repository: ${REPO_DIR}"')
+    else:
+        start = text.index('REPO_DIR="${MEDIAGEN_REPO_DIR:-')
+        end = text.index('SCRATCH_ROOT="${MEDIAGEN_SCRATCH_ROOT}"')
+    probe = REPO_ROOT / "scripts" / "_probe_detection.sh"
+    try:
+        probe.write_text(
+            "#!/usr/bin/env bash\n" + text[start:end] + '\necho "${REPO_DIR}"\n',
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            ["bash", str(probe)],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO_ROOT),
+            check=True,
+        )
+        assert Path(result.stdout.strip()).resolve() == REPO_ROOT.resolve()
+    finally:
+        probe.unlink(missing_ok=True)
