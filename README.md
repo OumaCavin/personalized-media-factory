@@ -199,6 +199,26 @@ sbatch scripts/run_pipeline_chui.sh
 ./scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
 
+Every later run is three commands. The repository is pulled first, so the
+scripts that run are the ones you just pulled:
+
+```bash
+cd ~/personalized-media-factory-workspace
+git pull origin main
+./scripts/setup_chui.sh --no-gpu-check
+sbatch scripts/run_pipeline_chui.sh
+```
+
+The setup script is safe to run again. It reuses the conda environment on
+scratch instead of rebuilding it, it leaves the previous run's outputs in
+place, and it verifies the weights rather than downloading them a second
+time. `--no-gpu-check` drops the `srun` check that asks for a compute node,
+which is worth minutes of queueing when the environment has not changed
+since the last run; drop the flag when the environment is new. Nothing has
+to be sourced by hand, because the batch job reads
+`~/scratch/mediafactory/chui_env.sh` itself. Sourcing it is only needed to
+run `scripts/fetch_weights.py` or `mediagen` by hand on the login node.
+
 The workspace folder can be called anything: both cluster scripts find the
 repository relative to their own path, so the name is yours to choose.
 

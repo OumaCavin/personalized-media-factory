@@ -470,6 +470,47 @@ The setup script does the things a cluster needs and a laptop does not:
   model it does not have dies after four minutes of retries with a message
   that names neither the node that failed nor the one that would have worked.
 
+### Every later run
+
+Only the first run needs the clone. After that the repository is pulled, the
+setup script is run again and the job is submitted:
+
+```bash
+cd ~/personalized-media-factory-workspace
+git pull origin main
+./scripts/setup_chui.sh --no-gpu-check
+sbatch scripts/run_pipeline_chui.sh
+```
+
+`git pull` comes first on purpose, so that the scripts which run are the ones
+that were just pulled. The setup script is safe to run again, which matters
+because a run is repeated more than once:
+
+- the conda environment on scratch is **reused**, not rebuilt. The
+  `rm -rf` of the environment is behind `--recreate` and does not happen by
+  default;
+- the `runs` and `logs` links into the repository are re-pointed only when
+  they point somewhere else, and the directory they point at is never
+  touched, so the previous run's outputs survive;
+- the weights are checked against the cache rather than downloaded again, and
+  the home directory caches are cleared by the script itself, so the
+  `rm -rf ~/.cache/pip ~/.conda/pkgs` of the troubleshooting table is not
+  needed here.
+
+`--no-gpu-check` skips the `srun` verification, which asks for a compute node
+and therefore queues for one. It is worth skipping on a later run, where the
+environment has not changed, and worth keeping on the first one. The switch
+also has an environment equivalent, `SKIP_GPU_CHECK=1`, and the two are the
+same thing.
+
+Nothing has to be sourced by hand. The batch job reads
+`~/scratch/mediafactory/chui_env.sh` itself, which is why it knows where the
+environment and the caches are. Sourcing the file is only needed to run
+`scripts/fetch_weights.py` or `mediagen` by hand on the login node.
+
+The scripts keep their executable bit in git, so a `git pull` does not need
+a `chmod` afterwards.
+
 ### The partitions
 
 Every partition on the cluster carries L40S cards, and they differ only in

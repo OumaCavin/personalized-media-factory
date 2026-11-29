@@ -182,6 +182,21 @@ def test_the_cluster_sequence_is_the_same_in_both_documents():
         assert "~/scratch/mediafactory/runs/" in text
 
 
+def test_the_later_run_sequence_is_the_same_in_both_documents():
+    """A run is repeated, so the second sequence has to agree as well.
+
+    The first run is the one copied out of a document most often, but the
+    later runs are the ones that happen on the day, and the two documents
+    must not disagree about them.
+    """
+    readme = README.read_text(encoding="utf-8")
+    walkthrough = WALKTHROUGH.read_text(encoding="utf-8")
+    for text in (readme, walkthrough):
+        assert "git pull origin main" in text
+        assert "./scripts/setup_chui.sh --no-gpu-check" in text
+        assert "sbatch scripts/run_pipeline_chui.sh" in text
+
+
 def test_the_cluster_sequence_never_puts_a_token_in_the_clone():
     """The repository is public, so no credential belongs in the URL.
 
