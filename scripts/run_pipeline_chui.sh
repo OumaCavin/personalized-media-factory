@@ -438,13 +438,38 @@ fi
 
 log "python: $(command -v python 2>/dev/null) $(python --version 2>&1)"
 
+# The GPU check.
+#
+# nvidia-smi is the authoritative answer to whether there is a GPU here, and
+# it is asked before anything expensive happens. A node that reports no
+# devices is a node whose driver or whose card is not healthy, and no stage
+# of this pipeline can do anything on it. The run ends here, with the name
+# of the node and the command that skips it, rather than ninety seconds
+# later inside the first stage, where the same information arrives as a
+# CUDA error from PyTorch that names neither the node nor the reason.
+#
+# A node where nvidia-smi is not on PATH at all is a different matter. The
+# driver may still be reachable through the library, so the run continues
+# and the stages are the judge.
 if command -v nvidia-smi >/dev/null 2>&1; then
-  log "GPU: $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | tr '\n' ' ')"
+  GPU_LIST="$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>&1 | tr '\n' ' ')"
+  log "GPU: ${GPU_LIST}"
+  case "${GPU_LIST}" in
+    *"No devices"*|*"NVML"*|*"Failed to initialize"*|*"couldn't communicate"*)
+      fail "the driver on this node reports no usable GPU: ${GPU_LIST}"
+      fail "node: ${SLURM_JOB_NODELIST:-unknown}"
+      fail "The card or the driver of that node is not healthy, and every stage"
+      fail "needs a working GPU, so there is nothing this job can do here."
+      fail "Submit it again and let it land on another node, or name the node"
+      fail "to skip:"
+      fail "  sbatch --exclude=${SLURM_JOB_NODELIST:-<node>} scripts/run_pipeline_chui.sh"
+      exit 1
+      ;;
+  esac
 else
   log "WARNING: nvidia-smi is not available on this node"
-  log "WARNING: this partition has no GPU, so the clip stage cannot run here."
-  log "WARNING: submit the job to a GPU partition, for example:"
-  log "WARNING:   sbatch --partition=gpulong scripts/run_pipeline_chui.sh"
+  log "WARNING: the driver may still be reachable through the library, so the"
+  log "WARNING: run continues and the stages are the judge."
 fi
 
 # The resources of the partition this job landed on.
