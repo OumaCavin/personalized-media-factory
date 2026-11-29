@@ -16,11 +16,18 @@ The exit codes are meaningful, because the setup script and the job script
 both act on them:
 
 ``0``
-    the Hub was reachable and the weights are in the cache
+    the weights are in the cache
 ``3``
-    the Hub could not be reached from this node
+    the weights are missing and the Hub could not be reached from this node
 ``4``
-    the Hub was reachable but the weights are not in the cache
+    the weights are not in the cache
+
+The two questions this script answers are kept apart, because they have to be
+asked on different kinds of node. "Are the weights in the cache?" is asked by
+the batch job, on a compute node that cannot reach the internet at all, and
+it is answered entirely from the local cache. "Can the Hub be reached?" is
+asked by the setup script, on the login node, and it is only worth asking
+when something actually has to be downloaded.
 """
 
 from __future__ import annotations
@@ -73,7 +80,13 @@ def check_reachable(repo_id: str, revision: str) -> bool:
 
 
 def is_cached(repo_id: str, revision: str) -> bool:
-    """Whether the weights of a model are already in the cache."""
+    """Whether the weights of a model are already in the cache.
+
+    This asks the local cache and nothing else. The Hugging Face library is
+    given ``local_files_only=True``, so it never opens a connection, which
+    is what makes this answerable on a compute node with no route out to
+    the internet and with ``HF_HUB_OFFLINE=1`` set.
+    """
     huggingface_hub = _hub()
     try:
         huggingface_hub.snapshot_download(
@@ -101,7 +114,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check-only",
         action="store_true",
-        help="report whether the Hub is reachable and the weights are cached",
+        help=(
+            "report whether the weights are in the cache, without contacting "
+            "the Hub and without downloading anything"
+        ),
     )
     parser.add_argument(
         "--model",
@@ -116,10 +132,13 @@ def main(argv: list[str] | None = None) -> int:
         wanted = set(args.model)
         models = tuple(m for m in models if m[0] in wanted)
 
+    # The cache is asked first, and it is the only question a compute node can
+    # answer. The Hub is asked afterwards, and only for the models that are
+    # missing, because asking it needs a route out to the internet that a
+    # compute node does not have. A check that asks the wrong node ends the
+    # run for a reason that has nothing to do with the weights.
     missing = []
     for repo_id, revision in models:
-        if not check_reachable(repo_id, revision):
-            return 3
         if not is_cached(repo_id, revision):
             missing.append((repo_id, revision))
 
@@ -134,6 +153,10 @@ def main(argv: list[str] | None = None) -> int:
     if not missing:
         print("the weights are already in the cache")
         return 0
+
+    for repo_id, revision in missing:
+        if not check_reachable(repo_id, revision):
+            return 3
 
     print(f"about {APPROXIMATE_GB} GB of weights will be downloaded")
     for repo_id, revision in missing:
