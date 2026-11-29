@@ -241,6 +241,23 @@ def test_the_setup_script_installs_what_its_own_test_step_needs():
     assert "[gpu,dev]" in setup, "the setup does not install the dev extra"
 
 
+def test_the_troubleshooting_cover_the_failures_the_cluster_actually_produced():
+    """Each failure on the cluster has to be findable in the table.
+
+    Four separate runs on this cluster ended for four separate reasons,
+    and a reader who hits one of them should find it by its message rather
+    than by knowing which of the bugs caused it.
+    """
+    text = WALKTHROUGH.read_text(encoding="utf-8")
+    for phrase in (
+        "the repository could not be found",
+        "/data/origins.csv",
+        "offline mode is enabled",
+        "Your connection to the remote server has been terminated",
+    ):
+        assert phrase in text, phrase
+
+
 def test_the_cluster_sequence_never_puts_a_token_in_the_clone():
     """The repository is public, so no credential belongs in the URL.
 

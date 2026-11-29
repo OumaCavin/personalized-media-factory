@@ -572,13 +572,19 @@ def test_the_repository_is_found_from_any_directory_name(script):
     if script == "setup_chui.sh":
         start = text.index('SCRIPT_DIR="$(cd')
         end = text.index('print_success "Repository: ${REPO_DIR}"')
+        body = text[start:end]
     else:
-        start = text.index('REPO_DIR="${MEDIAGEN_REPO_DIR:-')
-        end = text.index('SCRATCH_ROOT="${MEDIAGEN_SCRATCH_ROOT}"')
+        # The batch script looks for the repository by the files it holds
+        # rather than by the name of the directory, so the probe is the two
+        # helpers and the assignment that uses them.
+        body = (
+            _extract_functions(text, ("is_repo_dir", "find_repo_dir"))
+            + "\nREPO_DIR=\"$(find_repo_dir || true)\"\n"
+        )
     probe = REPO_ROOT / "scripts" / "_probe_detection.sh"
     try:
         probe.write_text(
-            "#!/usr/bin/env bash\n" + text[start:end] + '\necho "${REPO_DIR}"\n',
+            "#!/usr/bin/env bash\n" + body + '\necho "${REPO_DIR}"\n',
             encoding="utf-8",
         )
         result = subprocess.run(

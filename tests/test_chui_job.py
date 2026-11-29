@@ -1,0 +1,209 @@
+"""Tests for the Slurm job script.
+
+The job script runs where Slurm puts it, not where it was written. Slurm
+copies the batch script into its own spool directory and runs it from there,
+so the path of the script is not the path of the checkout, and a script that
+looks for the checkout by its own path finds the spool directory instead.
+
+That is what ended job 63400 on the KENET cluster. The repository came out
+empty, the job could not change into it, and the pipeline was handed a
+records path of "/data/origins.csv" because the repository was part of the
+path. The GPU was allocated, both L40S cards were reported, and the job
+failed in its first minute on a path that had nothing to do with the model.
+
+The two ways to know the checkout are the directory the job was submitted
+from, which Slurm records, and the path the setup script writes into the
+environment file, which the job reads. Both are tried here, and a candidate
+is only accepted when it holds the files the pipeline actually reads.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SETUP_SCRIPT = REPO_ROOT / "scripts" / "setup_chui.sh"
+JOB_SCRIPT = REPO_ROOT / "scripts" / "run_pipeline_chui.sh"
+
+
+def _extract_functions(text: str, names: tuple[str, ...]) -> str:
+    """Pull the named shell functions out of a script."""
+    blocks = []
+    for name in names:
+        match = re.search(rf"^{name}\(\) \{{\n(.*?)^\}}", text, re.M | re.S)
+        assert match, f"{name} not found"
+        blocks.append(f"{name}() {{\n{match.group(1)}\n}}")
+    return "\n\n".join(blocks)
+
+
+def _make_repo(directory: Path) -> Path:
+    """Make a directory that looks like the checkout."""
+    repo = directory / "personalized-media-factory-workspace"
+    (repo / "data").mkdir(parents=True)
+    (repo / "scripts").mkdir(parents=True)
+    (repo / "data" / "origins.csv").write_text("id,origin\n", encoding="utf-8")
+    (repo / "scripts" / "run_pipeline_chui.sh").write_text("#!/bin/bash\n", encoding="utf-8")
+    return repo
+
+
+def _run_find_repo_dir(tmp_path: Path, env: dict[str, str], script_path: str) -> str:
+    """Run the repository lookup of the job script under the given environment."""
+    functions = _extract_functions(
+        JOB_SCRIPT.read_text(encoding="utf-8"),
+        ("is_repo_dir", "find_repo_dir"),
+    )
+    script = (
+        "set -uo pipefail\n"
+        f'SCRIPT_PATH="{script_path}"\n'
+        + "".join(f'export {k}="{v}"\n' for k, v in env.items())
+        + functions
+        + "\nfind_repo_dir || echo \"NOT FOUND\"\n"
+    )
+    result = subprocess.run(
+        ["bash", "-c", script],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PATH": os.environ.get("PATH", "")},
+    )
+    return result.stdout.strip()
+
+
+def test_the_job_finds_the_repository_from_the_submit_directory(tmp_path):
+    """Slurm records the directory the job was submitted from.
+
+    This is the case that matters: the job is submitted from the checkout,
+    so the submit directory is the checkout.
+    """
+    repo = _make_repo(tmp_path)
+    spool = tmp_path / "spool"
+    spool.mkdir()
+    out = _run_find_repo_dir(
+        tmp_path,
+        {"SLURM_SUBMIT_DIR": str(repo)},
+        str(spool / "slurm_script"),
+    )
+    assert out == str(repo.resolve())
+
+
+def test_the_job_finds_the_repository_from_the_environment_file(tmp_path):
+    """The setup script writes the path of the checkout into the env file.
+
+    The job reads that file itself, so the path is there even when the
+    shell that submitted the job never sourced it.
+    """
+    repo = _make_repo(tmp_path)
+    spool = tmp_path / "spool"
+    spool.mkdir()
+    out = _run_find_repo_dir(
+        tmp_path,
+        {"MEDIAGEN_REPO_DIR": str(repo)},
+        str(spool / "slurm_script"),
+    )
+    assert out == str(repo.resolve())
+
+
+def test_the_job_does_not_take_the_slurm_spool_directory(tmp_path):
+    """The spool directory is where the script is, not where the code is.
+
+    Accepting it would give the job a repository with nothing in it, which
+    is the failure that ended the run.
+    """
+    repo = _make_repo(tmp_path)
+    spool = tmp_path / "spool"
+    spool.mkdir()
+    out = _run_find_repo_dir(
+        tmp_path,
+        {"SLURM_SUBMIT_DIR": str(repo)},
+        str(spool / "slurm_script"),
+    )
+    assert out != str(spool)
+    assert "data" not in out.split("/")[-1:]
+
+
+def test_the_job_fails_with_a_clear_message_when_the_repository_is_missing(tmp_path):
+    """No candidate is the repository, and the message says what to do."""
+    job = JOB_SCRIPT.read_text(encoding="utf-8")
+    assert "the repository could not be found" in job
+    assert "sbatch scripts/run_pipeline_chui.sh" in job
+
+
+def test_the_repository_is_found_after_the_environment_file_is_read():
+    """The order matters, and getting it wrong is the bug.
+
+    The environment file holds MEDIAGEN_REPO_DIR. If the repository is
+    resolved before that file is read, the path the setup script wrote is
+    never used and the job falls back to looking at itself.
+    """
+    job = JOB_SCRIPT.read_text(encoding="utf-8")
+    sourced = job.index('. "${ENV_FILE}"')
+    resolved = job.index("REPO_DIR=\"$(find_repo_dir")
+    assert sourced < resolved, (
+        "the repository is resolved before the environment file is read"
+    )
+
+
+def test_the_job_no_longer_derives_the_repository_from_its_own_path():
+    """The old way of finding the checkout cannot work under Slurm."""
+    job = JOB_SCRIPT.read_text(encoding="utf-8")
+    assert "SCRIPT_PATH%/scripts/run_pipeline_chui.sh" not in job
+
+
+def _run_queue_seconds(tmp_path: Path, submit_time: str, start_time: str) -> str:
+    """Run the queue time calculation against a fake scontrol."""
+    script = tmp_path / "scontrol"
+    script.write_text(
+        "#!/usr/bin/env bash\n"
+        f"echo 'JobId=63400 SubmitTime={submit_time} JobState=RUNNING'\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+
+    functions = _extract_functions(
+        JOB_SCRIPT.read_text(encoding="utf-8"),
+        ("queue_seconds",),
+    )
+    runner = (
+        "set -uo pipefail\n"
+        f'export PATH="{tmp_path}:$PATH"\n'
+        'export SLURM_JOB_ID="63400"\n'
+        f'export SLURM_JOB_START_TIME="{start_time}"\n'
+        + functions
+        + "\nqueue_seconds || echo \"NOT REPORTED\"\n"
+    )
+    result = subprocess.run(
+        ["bash", "-c", runner],
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip()
+
+
+def test_the_queue_time_is_reported_when_it_is_a_real_number(tmp_path):
+    """A wait of ninety seconds is worth reporting."""
+    out = _run_queue_seconds(tmp_path, submit_time="1795935000", start_time="1795935090")
+    assert out == "90"
+
+
+def test_the_queue_time_is_not_reported_when_the_cluster_answers_zero(tmp_path):
+    """A submit time of zero gives the epoch as the difference.
+
+    That is what this cluster answered, and it was reported as a wait of
+    fifty-seven years, which is worse than saying nothing.
+    """
+    out = _run_queue_seconds(tmp_path, submit_time="0", start_time="1795935205")
+    assert out == "NOT REPORTED"
+
+
+def test_the_queue_time_is_not_reported_when_the_difference_is_negative(tmp_path):
+    """A clock that disagrees with itself is not worth reporting."""
+    out = _run_queue_seconds(tmp_path, submit_time="1795936000", start_time="1795935205")
+    assert out == "NOT REPORTED"
+
+
+def test_the_queue_time_is_not_reported_when_it_is_absurdly_large(tmp_path):
+    """A wait of more than thirty days is a broken number, not a wait."""
+    out = _run_queue_seconds(tmp_path, submit_time="1", start_time="1795935205")
+    assert out == "NOT REPORTED"
