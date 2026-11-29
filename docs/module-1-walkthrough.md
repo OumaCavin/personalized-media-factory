@@ -620,7 +620,7 @@ Devlab you left running keeps charging for its disk.
 | The numbers say `course-reference-run` | You are still reading the reference data | Point `--metrics` at your own metrics file |
 | `Disk quota exceeded` during the cluster setup | A cache landed in the home directory | `rm -rf ~/.cache/pip ~/.conda/pkgs`, then re-run `./scripts/setup_chui.sh` |
 | The cluster job fails in the first minutes with a download error | The weights were not fetched on the login node | `source <scratch>/chui_env.sh && python scripts/fetch_weights.py`, then submit again |
-| The cluster job says `nvidia-smi is not available` | The job ran on a partition without a GPU | `sbatch --partition=<gpu partition> scripts/run_pipeline_chui.sh`; `sinfo -o "%P\|%l\|%G"` lists them |
+| The cluster job says `nvidia-smi is not available` | The job ran on a partition without a GPU | `sbatch --partition=<gpu partition> scripts/run_pipeline_chui.sh`; `scontrol show partition` lists every partition and the `Gres` it holds, without a header |
 | The cluster job is killed before the clips are done | The wall clock ran out | The stages are resumable: submit the same job again and it continues |
 
 ## Where each piece of this lives

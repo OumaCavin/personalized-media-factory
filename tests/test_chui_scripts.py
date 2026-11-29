@@ -250,6 +250,26 @@ def test_the_resources_check_never_ends_the_run(tmp_path):
     assert "log " in block
 
 
+def test_nothing_points_the_reader_at_raw_sinfo_output():
+    """The header must not come back through the documentation.
+
+    The scripts read the cluster safely, but a reader who is told to run
+    "sinfo -o '%P|%l|%G'" by hand sees the same header that ended a job,
+    and may take the word "GRES" for a partition. Every pointer to the
+    partition data therefore names scontrol, whose output has no header.
+    """
+    files = [
+        REPO_ROOT / "docs" / "module-1-walkthrough.md",
+        REPO_ROOT / "README.md",
+        SETUP_SCRIPT,
+        JOB_SCRIPT,
+    ]
+    pattern = re.compile(r"sinfo\s+-o\s+\"%?%P")
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        assert not pattern.search(text), f"{path.name} points at raw sinfo output"
+
+
 def test_the_wall_clocks_are_read_in_slurms_own_format(tmp_path):
     """A short limit is written MM:SS, so "30:00" is thirty minutes."""
     out = _run_setup_functions(

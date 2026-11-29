@@ -699,7 +699,10 @@ if [ "${SKIP_GPU_CHECK}" = "1" ]; then
   print_warning "Skipped by request"
 elif [ -z "${VERIFY_PARTITION}" ]; then
   print_warning "No GPU partition is known, so the check was skipped."
-  print_info "Find one with 'sinfo -o \"%P|%l|%G\"' and set VERIFY_PARTITION."
+  print_info "Find one with 'scontrol show partition', which names every partition and the"
+  print_info "Gres it holds, and set VERIFY_PARTITION. The output of 'sinfo' prints a"
+  print_info "header above its rows on this cluster, so a row read from it can be that"
+  print_info "header rather than a partition."
 else
   print_info "The login node has no GPU, so the check runs through srun."
   print_info "Partition ${VERIFY_PARTITION}, ${VERIFY_CPUS} cpus, ${VERIFY_MEM}, ${VERIFY_TIME}"
