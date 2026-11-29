@@ -270,6 +270,94 @@ def test_nothing_points_the_reader_at_raw_sinfo_output():
         assert not pattern.search(text), f"{path.name} points at raw sinfo output"
 
 
+def _weights_block() -> str:
+    """Pull the weight step out of the setup script, as the shell sees it."""
+    text = SETUP_SCRIPT.read_text(encoding="utf-8")
+    start = text.index('if [ "${WITH_WEIGHTS}" = "1" ]; then')
+    end = text.index("Step 9: checks and banner")
+    return text[start:end]
+
+
+def _run_weights_block(tmp_path: Path, check_status: int, fetch_statuses: list[int]) -> str:
+    """Run the weight step with a stubbed fetcher.
+
+    ``fetch_statuses`` is consumed one entry per attempt, so a transfer that
+    dies on the first attempt and succeeds on the second can be described
+    exactly.
+    """
+    stub = tmp_path / "python"
+    counter = tmp_path / "attempts"
+    counter.write_text("0", encoding="utf-8")
+    statuses = " ".join(str(s) for s in fetch_statuses)
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        f'COUNTER="{counter}"\n'
+        'if [[ "$*" == *--check-only* ]]; then\n'
+        f"  exit {check_status}\n"
+        "fi\n"
+        'n=$(cat "$COUNTER")\n'
+        'echo $((n + 1)) > "$COUNTER"\n'
+        f"statuses=({statuses})\n"
+        'last=$((${#statuses[@]} - 1))\n'
+        'idx=${statuses[$n]:-${statuses[$last]}}\n'
+        'echo "stub fetch attempt $((n + 1)) returning $idx"\n'
+        'exit "$idx"\n',
+        encoding="utf-8",
+    )
+    stub.chmod(0o755)
+
+    script = (
+        "set -uo pipefail\n"
+        "WITH_WEIGHTS=1\n"
+        "FETCH_ATTEMPTS=3\n"
+        f'REPO_DIR="{tmp_path}"\n'
+        f'ENV_FILE="{tmp_path}/chui_env.sh"\n'
+        f'SCRATCH_ROOT="{tmp_path}"\n'
+        "print_step()   { printf 'STEP   %s\\n' \"$*\"; }\n"
+        "print_info()   { printf 'INFO   %s\\n' \"$*\"; }\n"
+        "print_success(){ printf 'OK     %s\\n' \"$*\"; }\n"
+        "print_error()  { printf 'ERROR  %s\\n' \"$*\" >&2; }\n"
+        "print_warning(){ printf 'WARN   %s\\n' \"$*\"; }\n"
+        "die()          { printf 'DIE    %s\\n' \"$*\" >&2; exit 1; }\n"
+        f"{_weights_block()}\n"
+    )
+    result = subprocess.run(
+        ["bash", "-c", script],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
+    )
+    return result.stdout + result.stderr
+
+
+def test_a_broken_transfer_is_retried(tmp_path):
+    """A transfer that dies part way is continued, not abandoned.
+
+    The transfer of sixty gigabytes was cut by the cluster at two gigabytes
+    out of nineteen on the first attempt. The Hub library keeps what it has
+    already fetched, so the next attempt continues from there, and the setup
+    has to try again instead of giving up on the machine.
+    """
+    out = _run_weights_block(tmp_path, check_status=4, fetch_statuses=[1, 1, 0])
+    assert "the transfer was interrupted" in out
+    assert "attempt 1 of 3" in out
+    assert "The weights are in place" in out
+
+
+def test_the_transfer_is_given_up_on_after_the_last_attempt(tmp_path):
+    """Three attempts, then it stops and says what to run by hand."""
+    out = _run_weights_block(tmp_path, check_status=4, fetch_statuses=[1, 1, 1])
+    assert "The model weights could not be fetched" in out
+    assert "nohup python scripts/fetch_weights.py" in out
+
+
+def test_a_transfer_that_works_is_not_retried(tmp_path):
+    """A good transfer is one attempt, and the loop does not add noise."""
+    out = _run_weights_block(tmp_path, check_status=4, fetch_statuses=[0])
+    assert "the transfer was interrupted" not in out
+    assert "The weights are in place" in out
+
+
 def test_the_cache_check_never_ends_the_run_on_a_question_it_cannot_answer():
     """A compute node cannot reach the Hub, so the check must not ask it.
 
