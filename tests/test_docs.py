@@ -35,6 +35,11 @@ L40S_PRICE_PER_HOUR = 1.35
 L40S_STARTUP_S = 105.0
 L40S_API_PRICE = 0.15
 
+#: The wall clock of job 63500, the job that did the work, from the job
+#: starting to the last clip being written. It is the run time the cost of
+#: the run is based on.
+RUN_WALL_CLOCK_S = 2215.0
+
 
 @pytest.fixture(scope="module")
 def own_run():
@@ -141,6 +146,58 @@ def test_the_own_run_carries_the_provenance_of_an_own_run():
     assert provenance.is_own_run
     assert document["steps"]["clip"]["load_s"] is not None
     assert document["startup_s"] is not None
+
+
+def test_the_own_run_is_the_file_the_job_wrote():
+    """The analysis input may not drift away from the run it came from.
+
+    The file in ``data/own_runs/`` is the file the job wrote, with two
+    deliberate changes: the startup of the job that did the work instead of
+    the startup of the later job that skipped every stage, and a provenance
+    note that says so. Anything else that changes is a transcription error
+    waiting to happen, so it has to fail here.
+    """
+    raw_path = REPO_ROOT / "data" / "own_runs" / "raw" / "chui-20261129.metrics.json"
+    raw = json.loads(raw_path.read_text(encoding="utf-8"))
+    document = json.loads(OWN_RUN.read_text(encoding="utf-8"))
+
+    allowed = {"startup_s", "provenance"}
+    changed = {
+        key for key in set(raw) | set(document) if raw.get(key) != document.get(key)
+    }
+    assert changed <= allowed, f"the own run drifted from the artefact: {changed}"
+
+    # The artefact was written again by the job that only found the work done.
+    assert raw["startup_s"] == 93.0
+    # The startup in the analysis input is the one of the job that did the work.
+    assert document["startup_s"] == L40S_STARTUP_S
+
+
+def test_the_raw_artefact_is_hashed_in_the_readme():
+    """The README names the hash of the file, so it has to be the right one."""
+    import hashlib
+
+    raw_path = REPO_ROOT / "data" / "own_runs" / "raw" / "chui-20261129.metrics.json"
+    digest = hashlib.sha256(raw_path.read_bytes()).hexdigest()
+    readme = (REPO_ROOT / "data" / "own_runs" / "README.md").read_text(encoding="utf-8")
+    assert digest in readme
+
+
+def test_the_fixed_share_of_the_cluster_run_is_quoted_correctly(own_run):
+    """The share of the run that is fixed is a number, not an impression.
+
+    It is the startup plus the two model loads against the wall clock of the
+    job that did the work, 2,215 s from the job starting to the last clip
+    being written.
+    """
+    fixed_s = (
+        own_run["startup_s"]
+        + own_run["steps"]["illustration"]["load_s"]
+        + own_run["steps"]["clip"]["load_s"]
+    )
+    share = round(100 * fixed_s / RUN_WALL_CLOCK_S)
+    assert share == 14
+    assert f"{share}% of the cluster run" in HOMEWORK.read_text(encoding="utf-8")
 
 
 def test_homework_answers_the_modality_question():
