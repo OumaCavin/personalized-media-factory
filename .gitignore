@@ -13,7 +13,13 @@ dist/
 .mypy_cache/
 
 # Run outputs and secrets - never commit these
-runs/
+#
+# The patterns have no trailing slash on purpose. The cluster setup script
+# puts a symlink named "runs" and one named "logs" in the checkout, and a
+# symlink is a file to git, so a directory-only pattern would not match it
+# and the working tree would be dirty after every setup.
+runs
+logs
 *.log
 .env
 .env.*

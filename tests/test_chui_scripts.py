@@ -201,3 +201,40 @@ def test_the_environment_puts_the_conda_bin_on_the_path():
     job = JOB_SCRIPT.read_text(encoding="utf-8")
     assert "put_environment_on_path" in job
     assert 'export PATH="${CONDA_ENV_PATH}/bin:${PATH}"' in job
+
+
+def test_the_linked_directories_are_ignored():
+    """The checkout stays clean after the setup script links them in.
+
+    The setup script puts a symlink named "runs" and one named "logs" in the
+    checkout. A symlink is a file to git, so a directory-only ignore pattern
+    would not match it and the working tree would be dirty after every
+    setup.
+    """
+    for name in ("runs", "logs"):
+        result = subprocess.run(
+            ["git", "check-ignore", name],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, f"{name} is not ignored"
+
+
+def test_a_symlink_in_the_checkout_does_not_dirty_the_tree():
+    """The real shape of what the setup script leaves behind."""
+    link = REPO_ROOT / "logs"
+    if link.exists() or link.is_symlink():
+        pytest.skip("a logs symlink is already in the checkout")
+    try:
+        link.symlink_to("/tmp")
+        result = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert "logs" not in result.stdout
+    finally:
+        link.unlink(missing_ok=True)
