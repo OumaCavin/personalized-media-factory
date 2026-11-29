@@ -9,7 +9,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 export PYTHONPATH="$REPO_ROOT/src"
 
-METRICS="${METRICS:-$REPO_ROOT/data/reference_runs/course_h100_20kids_2026-11-14.json}"
+# The default is the own run on the KENET CHUI cluster, because that is the
+# run this repository was built to make. Point METRICS at any other file to
+# regenerate the answers from that one instead:
+#   METRICS=data/reference_runs/course_h100_20kids_2026-11-14.json ./scripts/analyze.sh
+METRICS="${METRICS:-$REPO_ROOT/data/own_runs/chui_l40s_2026-11-29.json}"
 OUTPUT="${OUTPUT:-$REPO_ROOT/docs/homework-answers.generated.md}"
 
 echo "==> analysing $METRICS"
