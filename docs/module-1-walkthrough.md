@@ -417,6 +417,23 @@ measured it on an L40S and published the numbers:
 | Time per clip | 157.49 s at 832x480, 121 frames, 50 steps |
 | Length of the clip | 5 s at 24 fps |
 
+This run measured it too, and the numbers are the ones the analysis uses:
+
+| Measurement | This run on hpc-icolo-11 |
+| --- | ---: |
+| Startup, job started to worker launched | 105 s |
+| Load of the Sana illustration model | 62.406 s |
+| Load of the clip model into GPU memory | 147.566 s |
+| Median clip | 186.305 s |
+| Median illustration | 1.310 s |
+| Median first frame | 0.175 s |
+
+The clip is slower here than the course's published median, 186.305 s
+against 157.49 s, and the load of the clip model into GPU memory is a number
+the course does not publish at all. That load is what the breakeven turns
+on, and it is why the fixed part of the run matters even though there is no
+weight download and no machine to start.
+
 The comparison against a per call API stays a model comparison, because fal.ai
 sells the same model: `fal-ai/wan/v2.2-5b/image-to-video` at **$0.15 per
 video** for up to 161 frames. That is a flat price per clip rather than a

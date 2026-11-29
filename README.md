@@ -178,6 +178,10 @@ changes, because Wan2.2-I2V-A14B asks for 80 GB of VRAM and a KENET L40S has
 L40S at 157.49 s per clip and a 27.89 GB peak. fal.ai sells that same model
 at $0.15 per video, so the comparison stays like for like.
 
+This repository's own run on that cluster is in `data/own_runs/`. It measured
+the clip at 186.305 s, the load of the clip model into GPU memory at 147.566
+s and the startup at 105 s, which are the numbers the answers are built from.
+
 ```bash
 # 1. Clone the repository into your workspace folder.
 #    The repository is public, so no token goes into the URL and none is
