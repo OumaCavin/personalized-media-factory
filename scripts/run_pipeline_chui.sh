@@ -396,22 +396,31 @@ fi
 
 # The resources of the partition this job landed on.
 #
-# Every partition on this cluster carries L40S cards, but a cluster that also
-# has CPU-only partitions would fail at the clip stage with a CUDA error that
-# names the model rather than the scheduler, so the partition is checked
-# before the GPU is used. The name Slurm reports for the default partition
-# carries a trailing asterisk, and that asterisk is part of the field.
-if [ -n "${SLURM_JOB_PARTITION:-}" ] && command -v sinfo >/dev/null 2>&1; then
-  PARTITION_GRES="$(sinfo -o '%G' -p "${SLURM_JOB_PARTITION}" 2>/dev/null | head -n 1)"
-  if [ -n "${PARTITION_GRES}" ] && [ "${PARTITION_GRES}" != "(null)" ]; then
+# The query is scontrol and not sinfo, because sinfo on this cluster prints a
+# header line above its rows. A check that read the first line of
+# `sinfo -o '%G'` therefore read the word "GRES", which is the name of the
+# column and not a resource, and it reported a partition with no GPU in it
+# for a job that had two L40S cards on it. scontrol prints the partition
+# fields as "Name=value" pairs, which are unambiguous.
+#
+# And the check never ends the job. It warns and moves on, because the
+# authoritative answer to "is there a GPU here" is nvidia-smi, which has
+# already run by this point and says so.
+if [ -n "${SLURM_JOB_PARTITION:-}" ] && command -v scontrol >/dev/null 2>&1; then
+  PARTITION_GRES="$(scontrol show partition "${SLURM_JOB_PARTITION}" 2>/dev/null \
+    | sed -n 's/.*Gres=\([^ ]*\).*/\1/p' | head -n 1)"
+  if [ -z "${PARTITION_GRES}" ]; then
+    log "the resources of partition ${SLURM_JOB_PARTITION} could not be read; the GPU check above is the answer"
+  else
     log "partition ${SLURM_JOB_PARTITION} resources: ${PARTITION_GRES}"
     case "${PARTITION_GRES}" in
       *gpu*|*GPU*) ;;
+      "(null)")
+        log "WARNING: partition ${SLURM_JOB_PARTITION} declares no resources of its own"
+        ;;
       *)
-        fail "the partition ${SLURM_JOB_PARTITION} has no GPU in it: ${PARTITION_GRES}"
-        fail "submit the job to a GPU partition instead, for example:"
-        fail "  sbatch --partition=gpulong scripts/run_pipeline_chui.sh"
-        exit 1
+        log "WARNING: partition ${SLURM_JOB_PARTITION} declares ${PARTITION_GRES}, which names no GPU"
+        log "WARNING: the job continues, because the GPU check above is the answer"
         ;;
     esac
   fi

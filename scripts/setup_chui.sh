@@ -205,11 +205,47 @@ pip_install() {
 # here used "gpu1", "gpulong" and "cpulong", which differ in the wall clock
 # they allow. Rather than guess, the list is read from Slurm.
 #
+# Two details of this cluster's sinfo are handled here. It prints a header
+# line above its rows, and the header names the columns rather than holding
+# values, so a row read by position can be the header. And the partition name
+# is the first field of a pipe separated row and the first word of a table
+# row, so both are accepted.
+#
 # Slurm marks the default partition with a trailing asterisk, and that
 # asterisk is part of the field, so it is stripped before the name is used.
 gpu_partitions() {
-  sinfo -o '%P|%l|%G' 2>/dev/null \
-    | awk -F'|' 'tolower($0) ~ /gpu/ {sub(/\*$/, "", $1); print $1}' | sort -u
+  sinfo -o '%P|%l|%G' 2>/dev/null | awk '
+    tolower($0) ~ /gpu/ {
+      if (index($0, "|")) {
+        split($0, fields, "|")
+        name = fields[1]
+      } else {
+        name = $1
+      }
+      sub(/\*$/, "", name)
+      if (name != "" && name != "PARTITION")
+        print name
+    }' | sort -u
+}
+
+# The wall clock a partition allows.
+#
+# scontrol is asked first, because its output is "Name=value" pairs and is
+# unambiguous. sinfo on this cluster prints a header line above its rows, so
+# a row read by position can be the header rather than a partition.
+partition_limit() {
+  local partition="$1"
+  local limit=""
+  if command -v scontrol >/dev/null 2>&1; then
+    limit="$(scontrol show partition "${partition}" 2>/dev/null \
+      | sed -n 's/.*MaxTime=\([^ ]*\).*/\1/p' | head -n 1)"
+  fi
+  if [ -n "${limit}" ]; then
+    printf '%s\n' "${limit}"
+    return 0
+  fi
+  sinfo -o '%P|%l' -p "${partition}" 2>/dev/null \
+    | awk -F'|' '$1 != "PARTITION" && $2 !~ /TIMELIMIT/ {print $2; exit}'
 }
 
 # The wall clock a partition allows, in minutes.
@@ -304,10 +340,15 @@ print_info "account: ${USER}"
 
 if command -v sinfo >/dev/null 2>&1; then
   print_step "Partitions"
-  printf '    %-12s %-12s %-16s %s\n' "PARTITION" "nodes=NODES" "time=TIMELIMIT" "GRES"
-  sinfo -o '%P|%D|%l|%G' 2>/dev/null | while IFS='|' read -r p d l g; do
-    printf '    %-12s %-12s %-16s %s\n' "${p}" "${d}" "${l}" "${g}"
-  done || print_warning "sinfo did not return a partition list"
+  # The output is printed as the cluster gives it, because a row read by
+  # position can be the header this cluster prints above its rows. A pipe
+  # separated row is printed in columns, and a table row is printed as it
+  # comes.
+  sinfo -o '%P|%D|%l|%G' 2>/dev/null | awk -F'|' '
+    $1 == "PARTITION" { next }
+    index($0, "|") { printf "    %-12s %-12s %-16s %s\n", $1, $2, $3, $4; next }
+    { printf "    %s\n", $0 }
+  ' || print_warning "sinfo did not return a partition list"
 fi
 
 GPU_PARTITION="$(choose_gpu_partition || true)"
@@ -326,9 +367,8 @@ fi
 # Slurm, and a job that is killed at the limit leaves an incomplete run
 # behind, so the two are worth putting next to each other before the run
 # starts rather than after it fails.
-if [ -n "${GPU_PARTITION}" ] && command -v sinfo >/dev/null 2>&1; then
-  PARTITION_LIMIT="$(sinfo -o '%P|%l' -p "${GPU_PARTITION}" 2>/dev/null \
-    | sed -n 's/^[^|]*|\([^|]*\)$/\1/p' | head -n 1)"
+if [ -n "${GPU_PARTITION}" ]; then
+  PARTITION_LIMIT="$(partition_limit "${GPU_PARTITION}")"
   if [ -n "${PARTITION_LIMIT}" ]; then
     ALLOWED_MINUTES="$(partition_minutes "${PARTITION_LIMIT}")"
     REQUESTED_MINUTES="$(partition_minutes "${JOB_TIME:-08:00:00}")"
@@ -341,6 +381,8 @@ if [ -n "${GPU_PARTITION}" ] && command -v sinfo >/dev/null 2>&1; then
       print_warning "a longer partition:"
       print_warning "  sbatch --partition=<name> scripts/run_pipeline_chui.sh"
     fi
+  else
+    print_warning "the wall clock of partition ${GPU_PARTITION} could not be read"
   fi
 fi
 
