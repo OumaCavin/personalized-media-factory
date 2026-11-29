@@ -7,52 +7,18 @@
     "measured_at": "2026-11-29",
     "license": "MIT",
     "url": "",
-    "note": "Measured on the KENET CHUI cluster on 2026-11-29, job 63500, node hpc-icolo-11, partition gpulong, with the l40s profile. The startup is the 105 s between the job starting and the worker being launched. The clip model load is 147.566 s, which is the one measurement the course does not publish for the L40S. Transcribed from the job log; the authoritative file is the one the job wrote at runs/chui-20261129/metrics.json on the cluster."
+    "note": "Measured on the KENET CHUI cluster on 2026-11-29, job 63500, node hpc-icolo-11, partition gpulong, one NVIDIA L40S, ten origins, with the l40s profile. The file the job wrote is kept verbatim at data/own_runs/raw/chui-20261129.metrics.json (sha256 ccb2ad8bcaa5d46e6e30b3dbc1acbc9357814effef7a9a3970f86c477add0e60). Two things differ from it. The startup is 105.0 s, the startup of job 63500 that produced the measurements, because the metrics file was written again by the later job 63564, which skipped every stage and recorded its own 93 s startup instead. The provenance note is this one. Everything else, including the preset, the billing and the timestamps, is the measurements of the run. The clip model load of 147.566 s is the one measurement the course does not publish for this model on this card."
   },
   "gpu": "NVIDIA L40S",
   "region": "eu-north1",
   "platform": "gpu-l40s-a",
-  "preset": "1gpu-16vcpu-200gb",
-  "billing": "on_demand",
-  "started_at": "2026-11-29T16:04:52+00:00",
-  "finished_at": "2026-11-29T16:41:47+00:00",
-  "runtime_s": 2215.0,
+  "preset": "1gpu-8vcpu-32gb",
+  "billing": "on-cluster",
+  "started_at": "2026-11-29T07:52:03.638146+00:00",
+  "finished_at": "2026-11-29T13:43:36.537227+00:00",
+  "runtime_s": 2147.77,
   "startup_s": 105.0,
   "steps": {
-    "illustration": {
-      "load_s": 62.406,
-      "latency_s": {
-        "o01": 5.365,
-        "o02": 1.331,
-        "o03": 1.305,
-        "o04": 1.327,
-        "o05": 1.3,
-        "o06": 1.296,
-        "o07": 1.313,
-        "o08": 1.307,
-        "o09": 1.311,
-        "o10": 1.31
-      },
-      "median_s": 1.31,
-      "total_s": 17.165
-    },
-    "first_frame": {
-      "load_s": null,
-      "latency_s": {
-        "o01": 0.175,
-        "o02": 0.175,
-        "o03": 0.175,
-        "o04": 0.175,
-        "o05": 0.175,
-        "o06": 0.175,
-        "o07": 0.175,
-        "o08": 0.175,
-        "o09": 0.175,
-        "o10": 0.175
-      },
-      "median_s": 0.175,
-      "total_s": 1.75
-    },
     "clip": {
       "load_s": 147.566,
       "latency_s": {
@@ -69,22 +35,131 @@
       },
       "median_s": 186.305,
       "total_s": 1864.766
+    },
+    "first_frame": {
+      "load_s": null,
+      "latency_s": {
+        "o01": 0.26,
+        "o02": 0.159,
+        "o03": 0.156,
+        "o04": 0.232,
+        "o05": 0.18,
+        "o06": 0.17,
+        "o07": 0.185,
+        "o08": 0.162,
+        "o09": 0.19,
+        "o10": 0.146
+      },
+      "median_s": 0.175,
+      "total_s": 1.84
+    },
+    "illustration": {
+      "load_s": 62.406,
+      "latency_s": {
+        "o01": 5.365,
+        "o02": 1.331,
+        "o03": 1.305,
+        "o04": 1.327,
+        "o05": 1.3,
+        "o06": 1.296,
+        "o07": 1.313,
+        "o08": 1.307,
+        "o09": 1.311,
+        "o10": 1.31
+      },
+      "median_s": 1.31,
+      "total_s": 17.165
     }
   },
   "config": {
     "profile": "l40s",
-    "clip_model": "Wan-AI/Wan2.2-TI2V-5B-Diffusers@b8fff7315c768468a5333511427288870b2e9635",
     "illustration_model": "Efficient-Large-Model/Sana_1600M_1024px_diffusers@ac0da2ff55fbe434795be0dce883042e4d49e2fc",
-    "cluster": "KENET CHUI",
-    "job_id": "63500",
-    "node": "hpc-icolo-11",
-    "partition": "gpulong",
-    "resolution": "832x480",
-    "num_frames": 121,
-    "fps": 24,
-    "num_inference_steps": 50
+    "clip_model": "Wan-AI/Wan2.2-TI2V-5B-Diffusers@b8fff7315c768468a5333511427288870b2e9635",
+    "image": {
+      "width": 512,
+      "height": 512,
+      "num_inference_steps": 20,
+      "guidance_scale": 4.5
+    },
+    "video": {
+      "width": 832,
+      "height": 480,
+      "num_frames": 121,
+      "fps": 24,
+      "video_seconds": 5.041666666666667,
+      "num_inference_steps": 50,
+      "guidance_scale": 5.0
+    },
+    "records": "/home/couma/personalized-media-factory-workspace/data/origins.csv",
+    "run_id": "chui-20261129"
   },
-  "env": {},
-  "assets": [],
-  "status": "complete"
+  "env": {
+    "driver": "12.6",
+    "torch": "2.7.1+cu126",
+    "gpu": "NVIDIA L40S",
+    "device": "NVIDIA L40S"
+  },
+  "assets": [
+    {
+      "id": "o01",
+      "file": "cards/o01/clip.mp4",
+      "bytes": 360120,
+      "sha256": "575860f77bc969f767f5302ee34075b109ee58b58463dfac0914027a2fbef3a0"
+    },
+    {
+      "id": "o02",
+      "file": "cards/o02/clip.mp4",
+      "bytes": 1174123,
+      "sha256": "c84144a278579d8c9c32b2a2a191aff3a964347fa0e938fa97c97ae80956deb5"
+    },
+    {
+      "id": "o03",
+      "file": "cards/o03/clip.mp4",
+      "bytes": 646157,
+      "sha256": "c5740ccae41c8f2035a58adfe23ae2574ab290f718e2bc06e3a3496745037e0d"
+    },
+    {
+      "id": "o04",
+      "file": "cards/o04/clip.mp4",
+      "bytes": 791847,
+      "sha256": "30c7e09d35582e56232508bb4c40a9f7532dd6d4e83ffebf01cfc2817e8f578a"
+    },
+    {
+      "id": "o05",
+      "file": "cards/o05/clip.mp4",
+      "bytes": 916120,
+      "sha256": "eb86ca822b05e8ed71d02fe5607b697978c32d9ad167fc28414bdf51ee364367"
+    },
+    {
+      "id": "o06",
+      "file": "cards/o06/clip.mp4",
+      "bytes": 675731,
+      "sha256": "e62bc15a763b2831ab51207232f865845d69f8d99e09d2ba66d86ae32a662dd6"
+    },
+    {
+      "id": "o07",
+      "file": "cards/o07/clip.mp4",
+      "bytes": 856987,
+      "sha256": "aab861d7fd90a3b73818965610dc6bbda3ec6eed6875d0b3f003350e6e6e117c"
+    },
+    {
+      "id": "o08",
+      "file": "cards/o08/clip.mp4",
+      "bytes": 984960,
+      "sha256": "e42f6e47dba277e0fc41ef7174814bcc9c7ef4882025b155ef7472d44118304d"
+    },
+    {
+      "id": "o09",
+      "file": "cards/o09/clip.mp4",
+      "bytes": 677280,
+      "sha256": "4da0829f2623325502fe79ece5af99d07d3d59d0399788bd5fca932822613243"
+    },
+    {
+      "id": "o10",
+      "file": "cards/o10/clip.mp4",
+      "bytes": 689474,
+      "sha256": "0752ae1b5f7434060904859758a07a6e4ae0c19299fa84a8e355aa57d660a2b5"
+    }
+  ],
+  "status": "completed"
 }

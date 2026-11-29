@@ -4,5 +4,5 @@
   "measured_at": "2026-11-29",
   "license": "MIT",
   "url": "",
-  "note": "Measured on the KENET CHUI cluster on 2026-11-29, job 63500, node hpc-icolo-11, partition gpulong, with the l40s profile. The startup is the 105 s between the job starting and the worker being launched. The clip model load is 147.566 s, which is the one measurement the course does not publish for the L40S. Transcribed from the job log; the authoritative file is the one the job wrote at runs/chui-20261129/metrics.json on the cluster."
+  "note": "Measured on the KENET CHUI cluster on 2026-11-29, job 63500, node hpc-icolo-11, partition gpulong, one NVIDIA L40S, ten origins, with the l40s profile. The file the job wrote is kept verbatim at data/own_runs/raw/chui-20261129.metrics.json (sha256 ccb2ad8bcaa5d46e6e30b3dbc1acbc9357814effef7a9a3970f86c477add0e60). Two things differ from it. The startup is 105.0 s, the startup of job 63500 that produced the measurements, because the metrics file was written again by the later job 63564, which skipped every stage and recorded its own 93 s startup instead. The provenance note is this one. Everything else, including the preset, the billing and the timestamps, is the measurements of the run. The clip model load of 147.566 s is the one measurement the course does not publish for this model on this card."
 }
