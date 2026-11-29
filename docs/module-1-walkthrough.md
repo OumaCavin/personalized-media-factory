@@ -499,6 +499,18 @@ name. And a limit under a day is written `MM:SS`, not `HH:MM:SS`, so
 seconds. The scripts handle both, and `tests/test_chui_scripts.py` pins them
 against the real table.
 
+There is a third one, and it cost a run. **This cluster's `sinfo` prints a
+header line above its rows**, and the header names the columns rather than
+holding values. A check that read the first line of `sinfo -o '%G'` therefore
+read the word `GRES`, decided the partition had no GPU in it, and ended a job
+that had two L40S cards on it. Two things changed because of it. Everything
+the scripts need to know about a partition now comes from `scontrol`, whose
+output is `Name=value` pairs and has no header, and the resources check
+**warns instead of ending the run**: the authoritative answer to whether
+there is a GPU here is `nvidia-smi`, which has already run by that point and
+said there were two. A scheduling query that cannot be parsed is not a
+reason to kill a job that is demonstrably working.
+
 The job script also checks that the partition it landed on has a GPU in it
 before it uses it, and the setup script's partition choice can be overridden
 with `VERIFY_PARTITION=<name>`.
