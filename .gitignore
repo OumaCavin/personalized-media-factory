@@ -21,6 +21,9 @@ dist/
 runs
 logs
 *.log
+# A detached download or a background job leaves nohup.out in the checkout,
+# which is in the home directory of a cluster account.
+nohup.out
 .env
 .env.*
 !.env.example
