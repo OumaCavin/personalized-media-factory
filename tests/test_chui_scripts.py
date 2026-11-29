@@ -285,6 +285,57 @@ def test_the_wall_clocks_are_read_in_slurms_own_format(tmp_path):
     assert "8-00:01:00 -> 11521" in out
 
 
+def test_the_switches_can_be_set_from_the_environment(tmp_path):
+    """A variable the environment sets must not be overwritten by the script.
+
+    The setup script says that every value can be overridden from the
+    environment, and the switches used to break that promise: SKIP_GPU_CHECK
+    was assigned to 0 outright, so "SKIP_GPU_CHECK=1 ./scripts/setup_chui.sh"
+    was ignored without a word and the script still queued for a compute
+    node. A flag that quietly does nothing is worse than one that is
+    missing.
+    """
+    config = re.search(
+        r"^RECREATE_ENV=.*?^RUN_TESTS=.*?$",
+        SETUP_SCRIPT.read_text(encoding="utf-8"),
+        re.M | re.S,
+    )
+    assert config, "the configuration block was not found"
+
+    script = (
+        config.group(0)
+        + "\necho \"$RECREATE_ENV $SKIP_GPU_CHECK $RUN_TESTS\"\n"
+    )
+    for name, position in (("RECREATE_ENV", 0), ("SKIP_GPU_CHECK", 1), ("RUN_TESTS", 2)):
+        result = subprocess.run(
+            ["bash", "-c", script],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, name: "1"},
+        )
+        assert result.stdout.split()[position] == "1", f"{name} was overwritten"
+
+
+def test_the_switches_still_default_to_the_safe_value(tmp_path):
+    """Without the environment, the safe defaults stand."""
+    config = re.search(
+        r"^RECREATE_ENV=.*?^RUN_TESTS=.*?$",
+        SETUP_SCRIPT.read_text(encoding="utf-8"),
+        re.M | re.S,
+    )
+    assert config
+    result = subprocess.run(
+        ["bash", "-c", config.group(0) + "\necho \"$RECREATE_ENV $SKIP_GPU_CHECK $RUN_TESTS\"\n"],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={k: v for k, v in os.environ.items() if k not in
+             {"RECREATE_ENV", "SKIP_GPU_CHECK", "RUN_TESTS"}},
+    )
+    assert result.stdout.split() == ["0", "0", "1"]
+
+
 def test_the_batch_job_fits_inside_the_partition_it_asks_for(tmp_path):
     """The job asks for eight hours; gpulong allows four days."""
     out = _run_setup_functions(

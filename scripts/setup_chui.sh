@@ -21,6 +21,9 @@
 #   ./scripts/setup_chui.sh --no-gpu-check
 #                                       set up without the compute node check
 #
+# Each switch has an environment equivalent that takes the same value:
+# RECREATE_ENV=1, SKIP_GPU_CHECK=1 and RUN_TESTS=0.
+#
 # The model weights are fetched here rather than by the batch job because the
 # compute nodes of this cluster have no route out to the internet. The login
 # node does, so it does the fetching. A job that tried to download a model it
@@ -87,9 +90,13 @@ VERIFY_CPUS="${VERIFY_CPUS:-16}"
 VERIFY_MEM="${VERIFY_MEM:-64G}"
 VERIFY_TIME="${VERIFY_TIME:-00:15:00}"
 
-RECREATE_ENV=0
-SKIP_GPU_CHECK=0
-RUN_TESTS=1
+# These three are read from the environment as well as from the flags below,
+# because a value that the environment sets and the script then overwrites is
+# silently ignored, and a flag that quietly does nothing is worse than one
+# that is missing.
+RECREATE_ENV="${RECREATE_ENV:-0}"
+SKIP_GPU_CHECK="${SKIP_GPU_CHECK:-0}"
+RUN_TESTS="${RUN_TESTS:-1}"
 WITH_WEIGHTS="${WITH_WEIGHTS:-1}"
 MODULE_TORCH="${MODULE_TORCH:-0}"
 
