@@ -181,6 +181,9 @@ at $0.15 per video, so the comparison stays like for like.
 This repository's own run on that cluster is in `data/own_runs/`. It measured
 the clip at 186.305 s, the load of the clip model into GPU memory at 147.566
 s and the startup at 105 s, which are the numbers the answers are built from.
+The file the job wrote is kept byte for byte next to it in
+`data/own_runs/raw/`, and the two differences between it and the analysis
+input are documented in `data/own_runs/README.md`.
 
 ```bash
 # 1. Clone the repository into your workspace folder.

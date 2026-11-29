@@ -434,6 +434,35 @@ the course does not publish at all. That load is what the breakeven turns
 on, and it is why the fixed part of the run matters even though there is no
 weight download and no machine to start.
 
+#### The startup is the number that is easiest to get wrong
+
+The run directory was written by three jobs, and only one of them did any
+work. Job 63404 landed on `hpc-icolo-09`, whose driver cannot see its card,
+and failed. Job 63500 landed on `hpc-icolo-11` and did all three stages, with
+a startup of 105 s. Job 63564 came back afterwards, found every stage on disk,
+skipped all of them, and still rewrote the metrics file, putting its own
+startup of 93 s in it.
+
+The file therefore described a startup that no work had paid for. The
+difference is 12 s out of 252.566 s of fixed time, so the breakeven stayed at
+2 assets either way, but the number in the file was still the wrong one, and a
+run of 12 assets would have carried it.
+
+Two things came out of it. The metrics file in `data/own_runs/` carries the
+105 s of the job that did the work, and the raw file the job wrote is kept
+byte for byte next to it in `data/own_runs/raw/`, with the difference
+documented. And the worker now keeps the startup of the job that produced the
+measurements when a later job only finds the work done, which
+`tests/test_worker.py` holds in place.
+
+The run is recorded with the preset `1gpu-8vcpu-32gb` and the billing
+`on-cluster`. The preset names the Nebius platform the card belongs to, which
+is how the price is found; the billing says where the machine actually was,
+which was a Slurm job on this cluster. The cluster has no price list of its
+own, so the dollar figures use the published Nebius rate for the same card,
+which is what the course asks for on a run that is not on Nebius. It is an
+estimate against a published rate, not an invoice.
+
 The comparison against a per call API stays a model comparison, because fal.ai
 sells the same model: `fal-ai/wan/v2.2-5b/image-to-video` at **$0.15 per
 video** for up to 161 frames. That is a flat price per clip rather than a

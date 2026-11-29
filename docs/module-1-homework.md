@@ -124,6 +124,23 @@ is what measures it. The breakeven follows from the two of them:
 N = ceil( F / (p - c) ) = ceil( $0.0947 / ($0.15 - $0.0699) ) = 2
 ```
 
+The startup is the one part of `F` that is not a model load. On this cluster it
+is the time between Slurm starting the job and the worker being launched,
+because the weights are already on the shared filesystem and there is no image
+to pull. It is also the number that is easiest to get wrong. Three jobs wrote
+this run directory, and the last one found every stage on disk, skipped all of
+them and still rewrote the metrics file, putting its own startup of 93 s in
+it. The file in `data/own_runs/` carries the 105 s of the job that did the
+work, and the worker now keeps it.
+
+The run is recorded as `billing: on-cluster` with the preset
+`1gpu-8vcpu-32gb`: the card is the one the Nebius L40S platform describes,
+which is how the price is found, but the machine was a Slurm job on the KENET
+CHUI cluster. The cluster has no price list of its own, so the dollar figures
+use the published Nebius rate for the same card, which is what the course asks
+for on a run that is not on Nebius. It is an estimate against a published rate,
+not an invoice.
+
 The breakeven is decided by the fixed part, not by the marginal part, so it
 moves a long way when the price of the GPU moves and barely at all when the
 model gets faster. The same calculation at the other rates the card is

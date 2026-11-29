@@ -98,8 +98,8 @@ Two things fall out of that table, and both are counter-intuitive.
 the spot price cuts `F` by 54%, and the breakeven falls from 15 to 5, because
 the API price and the marginal cost barely move relative to the fixed part.
 Making the model twice as fast halves `c`, but `c` is only 19% of `p`, so the
-breakeven barely moves. **Caching the weights moves it a lot; a faster model
-does not.**
+breakeven barely moves.
+**Caching the weights moves it a lot; a faster model does not.**
 
 **The same workload has three defensible answers.** The breakeven is not a
 property of the model, it is a property of the model at a price at a batch
@@ -198,6 +198,14 @@ breakeven to submit. The own run measured it:
 | Load of the Sana illustration model | 62.406 s |
 | Load of the clip model into GPU memory | 147.566 s |
 | Median clip | 186.305 s |
+
+The startup in that table is the one of job 63500, the job that did the work.
+The run directory was written by three jobs and the last of them, job 63564,
+skipped every stage, but it still rewrote the metrics file with its own
+startup of 93 s. The difference is 12 s out of 252.566 s of fixed time, so the
+breakeven is 2 assets either way, but the file in `data/own_runs/` carries the
+105 s and the raw file the job wrote is kept next to it, byte for byte, so the
+difference is visible rather than silent.
 
 so `F` is 252.566 s of fixed time:
 
