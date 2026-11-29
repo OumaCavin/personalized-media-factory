@@ -397,6 +397,42 @@ def test_the_setup_script_tells_a_missing_cache_from_a_dead_hub():
     assert "Exit 3 means the Hugging Face Hub cannot be reached" in block
 
 
+def test_the_setup_banner_names_the_nodes_that_cannot_run_a_job():
+    """The setup script prints the command that skips a broken node.
+
+    The batch job writes a node down when it lands on one whose driver
+    cannot see its own card. Knowing the node is one thing, and being told
+    the command that leaves it out is the other.
+    """
+    setup = SETUP_SCRIPT.read_text(encoding="utf-8")
+    start = setup.index("# The nodes whose driver could not see a card")
+    end = setup.index("cat <<EOF", start)
+    block = setup[start:end]
+
+    scratch = Path("/tmp/mediagen_broken_nodes_test")
+    scratch.mkdir(parents=True, exist_ok=True)
+    (scratch / "broken_nodes").write_text("hpc-icolo-09\n", encoding="utf-8")
+    try:
+        runner = (
+            "set -uo pipefail\n"
+            f'SCRATCH_ROOT="{scratch}"\n'
+            + block
+            + 'printf "%s\\n" "${BROKEN_NODES_LINE}"\n'
+        )
+        result = subprocess.run(
+            ["bash", "-c", runner],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        out = result.stdout
+        assert "hpc-icolo-09" in out
+        assert "--exclude=hpc-icolo-09" in out
+    finally:
+        (scratch / "broken_nodes").unlink(missing_ok=True)
+        scratch.rmdir()
+
+
 def test_the_wall_clocks_are_read_in_slurms_own_format(tmp_path):
     """A short limit is written MM:SS, so "30:00" is thirty minutes."""
     out = _run_setup_functions(
