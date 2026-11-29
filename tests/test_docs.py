@@ -195,6 +195,50 @@ def test_the_later_run_sequence_is_the_same_in_both_documents():
         assert "git pull origin main" in text
         assert "./scripts/setup_chui.sh --no-gpu-check" in text
         assert "sbatch scripts/run_pipeline_chui.sh" in text
+        assert "squeue -u $USER" in text
+        assert "logs/pipeline_<jobid>.out" in text
+        assert "./scripts/analyze.sh --metrics" in text
+
+
+def test_the_weight_commands_are_the_same_in_both_documents():
+    """Fetching and checking the weights is the recovery path, so it is shared.
+
+    The commands are the ones a reader reaches for when the job says the
+    weights are missing, so both documents have to name the same ones and in
+    the same order: fetch, then check, then submit.
+    """
+    readme = README.read_text(encoding="utf-8")
+    walkthrough = WALKTHROUGH.read_text(encoding="utf-8")
+    for text in (readme, walkthrough):
+        assert "source ~/scratch/mediafactory/chui_env.sh" in text
+        assert "nohup python scripts/fetch_weights.py" in text
+        assert "logs/fetch_weights.log" in text
+        assert "python scripts/fetch_weights.py --check-only" in text
+
+
+def test_the_weights_are_fetched_before_the_job_is_submitted():
+    """The job checks the cache in its preflight, so the order is fixed.
+
+    A reader who fetches the weights after submitting has already lost the
+    run, because the job ends in its first minute with the cache empty. The
+    documents therefore have to state the constraint, not merely happen to
+    list the commands in an order.
+    """
+    for path in (README, WALKTHROUGH):
+        text = path.read_text(encoding="utf-8")
+        assert "before the job is submitted" in text, (
+            f"{path.name} does not say that the weights come first"
+        )
+
+
+def test_the_setup_script_installs_what_its_own_test_step_needs():
+    """The last step runs the test suite, so pytest has to be installed.
+
+    Without the dev extra the step reports "No module named pytest" on every
+    run, which is a warning that says nothing about the installation.
+    """
+    setup = (REPO_ROOT / "scripts" / "setup_chui.sh").read_text(encoding="utf-8")
+    assert "[gpu,dev]" in setup, "the setup does not install the dev extra"
 
 
 def test_the_cluster_sequence_never_puts_a_token_in_the_clone():
