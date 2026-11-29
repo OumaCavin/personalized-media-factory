@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "mode": "job",
+  "provenance": {
+    "source": "own-run",
+    "measured_by": "Cavin Otieno",
+    "measured_at": "2026-11-29",
+    "license": "MIT",
+    "url": "",
+    "note": "Measured on the KENET CHUI cluster on 2026-11-29, job 63500, node hpc-icolo-11, partition gpulong, with the l40s profile. The startup is the 105 s between the job starting and the worker being launched. The clip model load is 147.566 s, which is the one measurement the course does not publish for the L40S. Transcribed from the job log; the authoritative file is the one the job wrote at runs/chui-20261129/metrics.json on the cluster."
+  },
+  "gpu": "NVIDIA L40S",
+  "region": "eu-north1",
+  "platform": "gpu-l40s-a",
+  "preset": "1gpu-16vcpu-200gb",
+  "billing": "on_demand",
+  "started_at": "2026-11-29T16:04:52+00:00",
+  "finished_at": "2026-11-29T16:41:47+00:00",
+  "runtime_s": 2215.0,
+  "startup_s": 105.0,
+  "steps": {
+    "illustration": {
+      "load_s": 62.406,
+      "latency_s": {
+        "o01": 5.365,
+        "o02": 1.331,
+        "o03": 1.305,
+        "o04": 1.327,
+        "o05": 1.3,
+        "o06": 1.296,
+        "o07": 1.313,
+        "o08": 1.307,
+        "o09": 1.311,
+        "o10": 1.31
+      },
+      "median_s": 1.31,
+      "total_s": 17.165
+    },
+    "first_frame": {
+      "load_s": null,
+      "latency_s": {
+        "o01": 0.175,
+        "o02": 0.175,
+        "o03": 0.175,
+        "o04": 0.175,
+        "o05": 0.175,
+        "o06": 0.175,
+        "o07": 0.175,
+        "o08": 0.175,
+        "o09": 0.175,
+        "o10": 0.175
+      },
+      "median_s": 0.175,
+      "total_s": 1.75
+    },
+    "clip": {
+      "load_s": 147.566,
+      "latency_s": {
+        "o01": 188.195,
+        "o02": 186.633,
+        "o03": 186.443,
+        "o04": 186.531,
+        "o05": 186.427,
+        "o06": 186.183,
+        "o07": 186.121,
+        "o08": 186.149,
+        "o09": 186.004,
+        "o10": 186.08
+      },
+      "median_s": 186.305,
+      "total_s": 1864.766
+    }
+  },
+  "config": {
+    "profile": "l40s",
+    "clip_model": "Wan-AI/Wan2.2-TI2V-5B-Diffusers@b8fff7315c768468a5333511427288870b2e9635",
+    "illustration_model": "Efficient-Large-Model/Sana_1600M_1024px_diffusers@ac0da2ff55fbe434795be0dce883042e4d49e2fc",
+    "cluster": "KENET CHUI",
+    "job_id": "63500",
+    "node": "hpc-icolo-11",
+    "partition": "gpulong",
+    "resolution": "832x480",
+    "num_frames": 121,
+    "fps": 24,
+    "num_inference_steps": 50
+  },
+  "env": {},
+  "assets": [],
+  "status": "complete"
+}

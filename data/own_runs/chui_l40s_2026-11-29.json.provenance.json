@@ -1,0 +1,8 @@
+{
+  "source": "own-run",
+  "measured_by": "Cavin Otieno",
+  "measured_at": "2026-11-29",
+  "license": "MIT",
+  "url": "",
+  "note": "Measured on the KENET CHUI cluster on 2026-11-29, job 63500, node hpc-icolo-11, partition gpulong, with the l40s profile. The startup is the 105 s between the job starting and the worker being launched. The clip model load is 147.566 s, which is the one measurement the course does not publish for the L40S. Transcribed from the job log; the authoritative file is the one the job wrote at runs/chui-20261129/metrics.json on the cluster."
+}
