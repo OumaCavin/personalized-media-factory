@@ -498,26 +498,49 @@ token is exported in the shell and never written to the repository.
 ```bash
 cd ~/personalized-media-factory-workspace
 source ~/scratch/mediafactory/chui_env.sh
+
+# fetch them detached, so a closed session does not end the transfer
 nohup python scripts/fetch_weights.py \
   > ~/scratch/mediafactory/logs/fetch_weights.log 2>&1 &
 tail -f ~/scratch/mediafactory/logs/fetch_weights.log
+
+# check what is in the cache, without touching the network
+python scripts/fetch_weights.py --check-only
 ```
+
+`the weights are in the cache` means both models are there and the job can
+load them. `not cached: <model>@<revision>` names the model that is missing.
 
 ### Every later run
 
 Only the first run needs the clone. After that the repository is pulled, the
-setup script is run again and the job is submitted:
+setup script is run again, the job is submitted and the result is read back.
+The order matters, and it is the same on every run:
 
 ```bash
+# 1. update the checkout
 cd ~/personalized-media-factory-workspace
 git pull origin main
+
+# 2. refresh the environment and fetch the weights if they are missing
 ./scripts/setup_chui.sh --no-gpu-check
+
+# 3. submit the batch job
 sbatch scripts/run_pipeline_chui.sh
+
+# 4. watch it
+squeue -u $USER
+tail -f ~/scratch/mediafactory/logs/pipeline_<jobid>.out
+
+# 5. turn the measurements into the cost table
+./scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
 
 `git pull` comes first on purpose, so that the scripts which run are the ones
-that were just pulled. The setup script is safe to run again, which matters
-because a run is repeated more than once:
+that were just pulled. The weights are in place before the job is submitted,
+because the job checks them in its preflight and a compute node cannot fetch
+them. The setup script is safe to run again, which matters because a run is
+repeated more than once:
 
 - the conda environment on scratch is **reused**, not rebuilt. The
   `rm -rf` of the environment is behind `--recreate` and does not happen by
@@ -535,7 +558,6 @@ and therefore queues for one. It is worth skipping on a later run, where the
 environment has not changed, and worth keeping on the first one. The switch
 also has an environment equivalent, `SKIP_GPU_CHECK=1`, and the two are the
 same thing.
-
 Nothing has to be sourced by hand. The batch job reads
 `~/scratch/mediafactory/chui_env.sh` itself, which is why it knows where the
 environment and the caches are. Sourcing the file is only needed to run
@@ -543,6 +565,24 @@ environment and the caches are. Sourcing the file is only needed to run
 
 The scripts keep their executable bit in git, so a `git pull` does not need
 a `chmod` afterwards.
+
+### Where the weights are
+
+They are on scratch, not in the home directory, and they are stored once and
+shared by every run rather than copied per run. The path is in the
+environment file, so it does not have to be remembered:
+
+```bash
+source ~/scratch/mediafactory/chui_env.sh
+echo "$HUGGINGFACE_HUB_CACHE"        # .../scratch/mediafactory/cache/huggingface/hub
+ls -1 "$HUGGINGFACE_HUB_CACHE"       # the two model folders
+du -sh "$HUGGINGFACE_HUB_CACHE"/*    # how much each one took
+```
+
+The bytes live in `blobs/` and the model folders hold symlinks into it, so a
+model folder measures far less than the model is worth. The whole cache is
+what the line `du -sh "$HUGGINGFACE_HUB_CACHE"` gives, and on this cluster it
+is about fifty gigabytes for the two models.
 
 ### The partitions
 

@@ -199,14 +199,28 @@ sbatch scripts/run_pipeline_chui.sh
 ./scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
 
-Every later run is three commands. The repository is pulled first, so the
-scripts that run are the ones you just pulled:
+Every later run is the same five steps in the same order. The repository is
+pulled first, so the scripts that run are the ones you just pulled, and the
+weights are in place before the job is submitted, because the job checks them
+before it starts:
 
 ```bash
+# 1. update the checkout
 cd ~/personalized-media-factory-workspace
 git pull origin main
+
+# 2. refresh the environment and fetch the weights if they are missing
 ./scripts/setup_chui.sh --no-gpu-check
+
+# 3. submit the batch job
 sbatch scripts/run_pipeline_chui.sh
+
+# 4. watch it
+squeue -u $USER
+tail -f ~/scratch/mediafactory/logs/pipeline_<jobid>.out
+
+# 5. turn the measurements into the cost table
+./scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
 
 The setup script is safe to run again. It reuses the conda environment on
@@ -219,6 +233,8 @@ to be sourced by hand, because the batch job reads
 `~/scratch/mediafactory/chui_env.sh` itself. Sourcing it is only needed to
 run `scripts/fetch_weights.py` or `mediagen` by hand on the login node.
 
+### When the weights are missing
+
 The job checks the weights before it starts, and that check reads the cache
 on scratch and nothing else, because a compute node has no route out to the
 internet. A cache that genuinely does not hold the weights ends the job with
@@ -227,16 +243,40 @@ the stages report a missing file by name.
 
 The transfer of the weights themselves is long enough to be cut. The Hub
 library keeps what it has fetched, so running it again continues from where
-it stopped, and the setup script retries it. Running it detached keeps a
-closed shell from ending it:
+it stopped, and the setup script retries it three times. Running it detached
+keeps a closed shell from ending it. **Do this before step 3**, because the
+job needs the weights to be there when it starts:
 
 ```bash
 cd ~/personalized-media-factory-workspace
 source ~/scratch/mediafactory/chui_env.sh
+
+# fetch them detached, so a closed session does not end the transfer
 nohup python scripts/fetch_weights.py \
   > ~/scratch/mediafactory/logs/fetch_weights.log 2>&1 &
 tail -f ~/scratch/mediafactory/logs/fetch_weights.log
+
+# check what is in the cache, without touching the network
+python scripts/fetch_weights.py --check-only
 ```
+
+`the weights are in the cache` means both models are there and the job can
+load them. `not cached: <model>@<revision>` names the model that is missing.
+
+### Where the weights are
+
+They are on scratch, not in the home directory, and they are stored once and
+shared by every run rather than copied per run:
+
+```bash
+echo "$HUGGINGFACE_HUB_CACHE"        # .../scratch/mediafactory/cache/huggingface/hub
+ls -1 "$HUGGINGFACE_HUB_CACHE"       # the two model folders
+du -sh "$HUGGINGFACE_HUB_CACHE"/*    # how much each one took
+```
+
+The bytes live in `blobs/` and the model folders hold symlinks into it, so
+the folder sizes are small next to the total. `du -sh "$HUGGINGFACE_HUB_CACHE"`
+gives the whole cache.
 
 The workspace folder can be called anything: both cluster scripts find the
 repository relative to their own path, so the name is yours to choose.
