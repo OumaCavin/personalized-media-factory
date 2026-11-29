@@ -470,6 +470,20 @@ The setup script does the things a cluster needs and a laptop does not:
   model it does not have dies after four minutes of retries with a message
   that names neither the node that failed nor the one that would have worked.
 
+The fetcher keeps two questions apart, because they are asked on different
+kinds of node. "Are the weights in the cache?" is asked by the batch job,
+on a compute node that cannot reach the internet and that sets
+`HF_HUB_OFFLINE=1` because of it, so it is answered from the local cache
+alone. "Can the Hub be reached?" is asked by the setup script, on the login
+node, and only when something has to be downloaded.
+
+Asking the Hub first, on a node that cannot reach it, cost a run. The check
+read `offline mode is enabled` as "the Hub is unreachable" and ended a job
+whose weights were in the cache, and it made the setup script report a
+working login node as a dead one and stop before the download, so a fresh
+machine never fetched the weights at all. A check that asks the wrong node
+learns nothing about the thing it is checking.
+
 ### Every later run
 
 Only the first run needs the clone. After that the repository is pulled, the
@@ -661,6 +675,8 @@ Devlab you left running keeps charging for its disk.
 | The numbers say `course-reference-run` | You are still reading the reference data | Point `--metrics` at your own metrics file |
 | `Disk quota exceeded` during the cluster setup | A cache landed in the home directory | `rm -rf ~/.cache/pip ~/.conda/pkgs`, then re-run `./scripts/setup_chui.sh` |
 | The cluster job fails in the first minutes with a download error | The weights were not fetched on the login node | `source <scratch>/chui_env.sh && python scripts/fetch_weights.py`, then submit again |
+| The cluster job says `offline mode is enabled` and ends | The cache check asked the Hub, which a compute node cannot reach | Pull the current repository: the check reads the cache and nothing else |
+| The setup says `The Hugging Face Hub cannot be reached (exit 4)` | Exit 4 means the cache does not hold the weights yet | Pull the current repository: exit 4 is now reported as "not cached yet" and the fetch continues |
 | The cluster job says `nvidia-smi is not available` | The job ran on a partition without a GPU | `sbatch --partition=<gpu partition> scripts/run_pipeline_chui.sh`; `scontrol show partition` lists every partition and the `Gres` it holds, without a header |
 | The cluster job is killed before the clips are done | The wall clock ran out | The stages are resumable: submit the same job again and it continues |
 

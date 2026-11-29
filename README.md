@@ -219,6 +219,12 @@ to be sourced by hand, because the batch job reads
 `~/scratch/mediafactory/chui_env.sh` itself. Sourcing it is only needed to
 run `scripts/fetch_weights.py` or `mediagen` by hand on the login node.
 
+The job checks the weights before it starts, and that check reads the cache
+on scratch and nothing else, because a compute node has no route out to the
+internet. A cache that genuinely does not hold the weights ends the job with
+the command that fills it; a check that could not be answered warns and lets
+the stages report a missing file by name.
+
 The workspace folder can be called anything: both cluster scripts find the
 repository relative to their own path, so the name is yours to choose.
 
