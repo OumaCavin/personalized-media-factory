@@ -881,6 +881,24 @@ if [ "${RUN_TESTS}" = "1" ]; then
   ( cd "${REPO_DIR}" && python -m pytest tests/ -q ) || print_warning "Some tests failed; read the output above"
 fi
 
+# The nodes whose driver could not see a card, which the batch job writes
+# when it lands on one. They are left out of every submission, so the
+# command below names them rather than losing a job to them again.
+BROKEN_NODES_FILE="${SCRATCH_ROOT}/broken_nodes"
+BROKEN_NODES=""
+if [ -f "${BROKEN_NODES_FILE}" ]; then
+  BROKEN_NODES="$(tr '\n' ',' < "${BROKEN_NODES_FILE}" 2>/dev/null | tr ' ' ',' | sed 's/,*$//')"
+fi
+BROKEN_NODES_LINE=""
+if [ -n "${BROKEN_NODES}" ]; then
+  BROKEN_NODES_LINE="  # the nodes below could not see their own card, so they are left out"
+  BROKEN_NODES_LINE="${BROKEN_NODES_LINE}"
+  BROKEN_NODES_LINE="${BROKEN_NODES_LINE}
+  #   ${BROKEN_NODES}"
+  BROKEN_NODES_LINE="${BROKEN_NODES_LINE}
+  # sbatch --exclude=${BROKEN_NODES} scripts/run_pipeline_chui.sh"
+fi
+
 cat <<EOF
 
 ${C_GREEN}Setup is complete.${C_RESET}
@@ -902,6 +920,7 @@ ${C_BLUE}Next steps${C_RESET}
   # 2. run the pipeline as a batch job
   cd ${REPO_DIR}
   sbatch scripts/run_pipeline_chui.sh
+${BROKEN_NODES_LINE}
 
   # 2b. a different partition, if the one above is busy
   # sbatch --partition=normal scripts/run_pipeline_chui.sh
