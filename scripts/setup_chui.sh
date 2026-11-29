@@ -777,12 +777,37 @@ print_header "Fetching the model weights"
 # the clip. The Wan2.2-I2V-A14B model is not needed, because it asks for at
 # least 80 GB of VRAM and an L40S has 48 GB.
 if [ "${WITH_WEIGHTS}" = "1" ]; then
-  print_step "Checking that the Hugging Face Hub is reachable from this node"
-  HUB_STATUS=0
-  python "${REPO_DIR}/scripts/fetch_weights.py" --check-only || HUB_STATUS=$?
-  if [ "${HUB_STATUS}" -ne 0 ]; then
-    print_error "The Hugging Face Hub cannot be reached from this node (exit ${HUB_STATUS})."
+  # The cache is asked first, and it is a question the login node and the
+  # compute node can both answer, because the cache is on scratch.
+  #
+  # The two answers are kept apart. "The weights are not in the cache" is not
+  # a failure, it is the normal state of a machine that has not fetched them
+  # yet, and it is what the download below is for. Only a Hub that cannot be
+  # reached is a failure, and that is reported by the download itself, which
+  # asks the Hub before it starts a sixty gigabyte transfer.
+  print_step "Checking whether the weights are already in the cache"
+  CACHE_STATUS=0
+  python "${REPO_DIR}/scripts/fetch_weights.py" --check-only || CACHE_STATUS=$?
+  case "${CACHE_STATUS}" in
+    0)
+      print_success "the weights are already in the cache"
+      ;;
+    4)
+      print_info "the weights are not in the cache yet, so they will be fetched"
+      ;;
+    *)
+      print_error "The cache could not be read (exit ${CACHE_STATUS})."
+      die "The Hugging Face cache on scratch could not be inspected."
+      ;;
+  esac
+
+  print_step "Downloading the model weights (about 60 GB, on this node)"
+  FETCH_STATUS=0
+  python "${REPO_DIR}/scripts/fetch_weights.py" || FETCH_STATUS=$?
+  if [ "${FETCH_STATUS}" -ne 0 ]; then
+    print_error "The model weights could not be fetched (exit ${FETCH_STATUS})."
     print_error ""
+    print_error "Exit 3 means the Hugging Face Hub cannot be reached from this node."
     print_error "The compute nodes of this cluster have no route out to the internet,"
     print_error "so the weights have to be fetched on the login node. Run this script"
     print_error "there, and check the proxy settings if the login node cannot reach"
@@ -793,10 +818,6 @@ if [ "${WITH_WEIGHTS}" = "1" ]; then
     print_error "  python scripts/fetch_weights.py"
     die "The model weights cannot be fetched from this node."
   fi
-  print_success "The Hugging Face Hub is reachable from this node"
-
-  print_step "Downloading the model weights (about 60 GB, on this node)"
-  python "${REPO_DIR}/scripts/fetch_weights.py"
   print_success "The weights are in place"
 else
   print_warning "The weights were not fetched, so the job will fail as soon as it"
