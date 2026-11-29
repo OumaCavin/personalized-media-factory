@@ -230,9 +230,9 @@ One job, ten origins, from the job starting to the last frame:
 | The course's run, Nebius | H100 at $2.07 per GPU hour | 2,072 s | $1.19 |
 
 The same ten origins cost $0.83 on a shared cluster and $2.59 on a serverless
-GPU. Roughly 42% of the cluster run is the two model loads and the startup,
-which is the number to attack before anyone thinks about making the model
-faster.
+GPU. Roughly 14% of the cluster run is the two model loads and the startup,
+315 s of the 2,215 s, which is the number to attack before anyone thinks about
+making the model faster.
 
 On Nebius the price moves, because a preemptible GPU is priced by the
 market. On a shared cluster it does not: the card is a fixed cost per hour,

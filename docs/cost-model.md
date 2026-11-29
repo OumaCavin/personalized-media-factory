@@ -97,8 +97,9 @@ Two things fall out of that table, and both are counter-intuitive.
 **The breakeven is set by `F`, not by `c`.** Moving from the regular price to
 the spot price cuts `F` by 54%, and the breakeven falls from 15 to 5, because
 the API price and the marginal cost barely move relative to the fixed part.
-Making the model twice as fast halves `c`, but `c` is only 19% of `p`, so the
-breakeven barely moves.
+Making the model twice as fast halves `c`, from $0.0958 to $0.0479, and takes
+the breakeven from 15 to 10. Taking the weight download away instead leaves
+only the 157.7 s startup, $0.197 of fixed cost, and takes the breakeven to 2.
 **Caching the weights moves it a lot; a faster model does not.**
 
 **The same workload has three defensible answers.** The breakeven is not a

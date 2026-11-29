@@ -38,10 +38,10 @@ when it is done.
 
 The part I did not expect: the breakeven is decided by the fixed cost, not the
 marginal one. It is the 126 GB weight download that has to be paid for, so
-caching the weights moves the breakeven and making the model faster barely
-does. And the same workload has three answers depending on the price you pay
-for the GPU: 15 clips at the regular price, 5 at the spot snapshot, 2 at the
-live spot price this morning.
+caching the weights takes the breakeven from 15 assets to 2, while making the
+model twice as fast only takes it from 15 to 10. And the same workload has
+three answers depending on the price you pay for the GPU: 15 clips at the
+regular price, 5 at the spot snapshot, 2 at the live spot price this morning.
 
 Code and the full cost model: https://github.com/OumaCavin/personalized-media-factory
 
