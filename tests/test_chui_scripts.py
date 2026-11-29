@@ -270,6 +270,45 @@ def test_nothing_points_the_reader_at_raw_sinfo_output():
         assert not pattern.search(text), f"{path.name} points at raw sinfo output"
 
 
+def test_the_cache_check_never_ends_the_run_on_a_question_it_cannot_answer():
+    """A compute node cannot reach the Hub, so the check must not ask it.
+
+    The check used to ask the Hub first and ended the job with "offline
+    mode is enabled", on a job whose weights were in the cache. Only a cache
+    that genuinely does not hold the weights ends a run now; every other
+    answer warns and lets the stages report a missing file by name.
+    """
+    job = JOB_SCRIPT.read_text(encoding="utf-8")
+    start = job.index("check_model_cache()")
+    end = job.index("# The environment is checked", start)
+    block = job[start:end]
+
+    assert "--check-only" in block, "the job does not use the offline cache check"
+
+    # The branch that handles a status that is neither 0 nor 4.
+    tail = block[block.index('if [ "${status}" -ne 0 ]'):]
+    assert "WARNING" in tail, "an unanswerable check does not warn"
+    assert "fail " not in tail, "an unanswerable check ends the run"
+
+
+def test_the_setup_script_tells_a_missing_cache_from_a_dead_hub():
+    """Exit 4 is the normal state of a machine that has not fetched yet.
+
+    The setup script used to read it as "the Hub cannot be reached", which
+    stopped it before the download, so the weights were never fetched on a
+    fresh machine and the job then failed on a cache that was empty.
+    """
+    setup = SETUP_SCRIPT.read_text(encoding="utf-8")
+    start = setup.index("Checking whether the weights are already in the cache")
+    end = setup.index("The weights are in place", start)
+    block = setup[start:end]
+
+    assert "4)" in block, "exit 4 is not handled as its own case"
+    assert "the weights are not in the cache yet" in block
+    # The Hub is probed by the download itself, which reports exit 3.
+    assert "Exit 3 means the Hugging Face Hub cannot be reached" in block
+
+
 def test_the_wall_clocks_are_read_in_slurms_own_format(tmp_path):
     """A short limit is written MM:SS, so "30:00" is thirty minutes."""
     out = _run_setup_functions(
