@@ -25,9 +25,45 @@ PRICE_PER_HOUR = 4.50
 STARTUP_S = 157.7
 API_PRICE = 0.2025
 
+#: The run this repository made, on the KENET CHUI cluster. The homework
+#: answers are these numbers, because they are the run that was actually
+#: made.
+OWN_RUN = (
+    REPO_ROOT / "data" / "own_runs" / "chui_l40s_2026-11-29.json"
+)
+L40S_PRICE_PER_HOUR = 1.35
+L40S_STARTUP_S = 105.0
+L40S_API_PRICE = 0.15
+
 
 @pytest.fixture(scope="module")
-def clip():
+def own_run():
+    document, provenance = metrics_mod.load_metrics(OWN_RUN)
+    assert provenance.is_own_run, "the own run is not marked as one"
+    return document
+
+
+@pytest.fixture(scope="module")
+def clip(own_run):
+    """The own run, priced the way it was priced.
+
+    The clip median, the load time and the startup all come from the run
+    that was made on the cluster, and the price is the L40S on demand rate
+    from the price snapshot.
+    """
+    return costs.analyze_step(
+        own_run,
+        step="clip",
+        price_per_hour=L40S_PRICE_PER_HOUR,
+        api_price_per_asset=L40S_API_PRICE,
+        startup_s=L40S_STARTUP_S,
+        n_values=(1, 10, 100, 1000),
+    )
+
+
+@pytest.fixture(scope="module")
+def reference_clip():
+    """The course's published H100 run, for the comparison table."""
     document, _ = metrics_mod.load_metrics(
         REPO_ROOT
         / "data"
@@ -67,6 +103,44 @@ def test_homework_quotes_the_computed_breakeven(clip):
 
 def test_homework_quotes_the_api_price():
     assert "$0.2025" in HOMEWORK.read_text(encoding="utf-8")
+
+
+def test_the_generated_answers_and_the_handwritten_homework_agree(clip):
+    """The two answers files have to say the same thing.
+
+    One is written by hand and one is generated from the metrics file, and
+    a reader may read either. The generated file carries the exact figures
+    and the hand written one the rounded ones, and both have to agree with
+    the engine, or a reader has two different answers to the same question.
+    """
+    generated = (REPO_ROOT / "docs" / "homework-answers.generated.md").read_text(
+        encoding="utf-8"
+    )
+    handwritten = HOMEWORK.read_text(encoding="utf-8")
+    for text in (generated, handwritten):
+        assert "own-run" in text, "the answers are not marked as an own run"
+
+    assert f"${clip.marginal_usd:.6f}" in generated
+    assert f"${clip.marginal_usd:.4f}" in handwritten
+    assert f"${clip.cost_by_n[1000]:.4f}" in generated
+    assert f"${clip.cost_by_n[1000]:.4f}" in handwritten
+    assert f"{clip.median_s:.1f} s" in generated
+    assert f"{clip.median_s:.1f} s" in handwritten
+    assert f"{clip.breakeven_assets} assets per run" in handwritten
+
+
+def test_the_own_run_is_the_one_the_answers_are_generated_from():
+    """The generator must point at the own run, not at the course's."""
+    script = (REPO_ROOT / "scripts" / "analyze.sh").read_text(encoding="utf-8")
+    assert "data/own_runs/chui_l40s_2026-11-29.json" in script
+
+
+def test_the_own_run_carries_the_provenance_of_an_own_run():
+    """A file under own_runs that is not an own run is a mistake."""
+    document, provenance = metrics_mod.load_metrics(OWN_RUN)
+    assert provenance.is_own_run
+    assert document["steps"]["clip"]["load_s"] is not None
+    assert document["startup_s"] is not None
 
 
 def test_homework_answers_the_modality_question():
@@ -113,19 +187,20 @@ def test_documented_prices_match_the_price_snapshot():
 
 
 @pytest.fixture(scope="module")
-def l40s_clip():
+def l40s_clip(own_run):
     """The 48 GB path, at the L40S on demand price.
 
-    The clip median is the course's published L40S measurement for the
-    smaller Wan model. The load time is not published for that model, so a
-    plausible one is used here and the breakeven is checked against it.
+    The load time used to be unknown, because the course publishes no load
+    time for this model on this card, and the breakeven was a range rather
+    than a number. The own run measured it, so the same fixture that checks
+    the marginal cost now checks the real one.
     """
     return costs.analyze_step(
-        {"steps": {"clip": {"load_s": 300.0, "median_s": 157.49, "latency_s": {}}}},
+        own_run,
         step="clip",
-        price_per_hour=1.35,
-        api_price_per_asset=0.15,
-        startup_s=5.0,
+        price_per_hour=L40S_PRICE_PER_HOUR,
+        api_price_per_asset=L40S_API_PRICE,
+        startup_s=L40S_STARTUP_S,
     )
 
 
