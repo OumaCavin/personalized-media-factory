@@ -51,6 +51,17 @@ PARTITION_ROWS = [
 ]
 
 
+#: The wall clock each partition allows, as scontrol reports it.
+PARTITION_LIMITS = {
+    "test": "1:00",
+    "debug": "30:00",
+    "gpu1": "1-00:01:00",
+    "normal": "1-00:01:00",
+    "gpulong": "4-00:01:00",
+    "cpulong": "8-00:01:00",
+}
+
+
 def _extract_functions(text: str, names: tuple[str, ...]) -> str:
     """Pull the named shell functions out of a script."""
     blocks = []
@@ -62,40 +73,84 @@ def _extract_functions(text: str, names: tuple[str, ...]) -> str:
 
 
 def _fake_sinfo(directory: Path) -> Path:
-    """Write a sinfo that reports the table above, and honour its arguments."""
+    """Write a sinfo that reports the table above, and honour its arguments.
+
+    With FAKE_SINFO_TABLE set it behaves the way this cluster's sinfo does:
+    it prints a header line above its rows, naming the columns rather than
+    holding values, and it ignores the requested format. That is the shape
+    that broke a check which read the first line of ``sinfo -o '%G'`` and
+    got the word "GRES" back.
+    """
     script = directory / "sinfo"
     script.write_text(
         "#!/usr/bin/env python3\n"
-        "import sys\n"
+        "import os, sys\n"
         f"ROWS = {PARTITION_ROWS!r}\n"
         "args = sys.argv[1:]\n"
         "fmt = '%P|%D|%l|%G'\n"
-        "if '-o' in args:\n"
+        "table = bool(os.environ.get('FAKE_SINFO_TABLE'))\n"
+        "if '-o' in args and not table:\n"
         "    fmt = args[args.index('-o') + 1]\n"
         "part = None\n"
         "if '-p' in args:\n"
         "    part = args[args.index('-p') + 1]\n"
         "keys = {'%P': 0, '%D': 1, '%l': 2, '%G': 3}\n"
+        "if table:\n"
+        "    print('PARTITION    nodes=NODES time=TIMELIMIT    GRES')\n"
         "for row in ROWS:\n"
         "    if part and row[0].rstrip('*') != part.rstrip('*'):\n"
         "        continue\n"
-        "    print('|'.join(row[keys[k]] for k in fmt.split('|')))\n",
+        "    if table:\n"
+        "        print('%-12s %-12s %-16s %s' % (row[0], row[1], row[2], row[3]))\n"
+        "    else:\n"
+        "        print('|'.join(row[keys[k]] for k in fmt.split('|')))\n",
         encoding="utf-8",
     )
     script.chmod(0o755)
     return script
 
 
-def _run_setup_functions(tmp_path: Path, extra: str = "") -> str:
+def _fake_scontrol(directory: Path) -> Path:
+    """Write an scontrol that answers the way Slurm does, with name=value pairs."""
+    script = directory / "scontrol"
+    script.write_text(
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        f"LIMITS = {PARTITION_LIMITS!r}\n"
+        "args = sys.argv[1:]\n"
+        "if 'show' not in args or 'partition' not in args:\n"
+        "    raise SystemExit(1)\n"
+        "name = args[args.index('partition') + 1]\n"
+        "if name not in LIMITS:\n"
+        "    raise SystemExit(1)\n"
+        "print('PartitionName=%s' % name)\n"
+        "print('   AllowAccounts=ALL AllowGroups=ALL AllowUsers=ALL')\n"
+        "print('   MaxTime=%s MinNodes=0 Default=0 MaxNodes=UNLIMITED' % LIMITS[name])\n"
+        "print('   State=UP TotalCPUs=768 TotalNodes=12')\n"
+        "print('   Gres=gpu:nvidia_l40s:1(S:0-1)')\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    return script
+
+
+def _run_setup_functions(tmp_path: Path, extra: str = "", table: bool = False) -> str:
     """Run the partition helpers of the setup script against the fake cluster."""
     _fake_sinfo(tmp_path)
+    _fake_scontrol(tmp_path)
     functions = _extract_functions(
         SETUP_SCRIPT.read_text(encoding="utf-8"),
-        ("gpu_partitions", "partition_minutes", "choose_gpu_partition"),
+        (
+            "gpu_partitions",
+            "partition_minutes",
+            "partition_limit",
+            "choose_gpu_partition",
+        ),
     )
     script = (
         f"export PATH={tmp_path}:$PATH\n"
-        "VERIFY_PARTITION=''\n"
+        + ("export FAKE_SINFO_TABLE=1\n" if table else "")
+        + "VERIFY_PARTITION=''\n"
         f"{functions}\n"
         f"{extra}\n"
     )
@@ -128,6 +183,71 @@ def test_the_longest_partition_is_chosen(tmp_path):
 def test_the_partition_can_be_overridden(tmp_path):
     out = _run_setup_functions(tmp_path, "VERIFY_PARTITION=normal\nchoose_gpu_partition")
     assert out.strip() == "normal"
+
+
+def test_the_header_line_is_not_mistaken_for_a_partition(tmp_path):
+    """This cluster's sinfo prints a header above its rows.
+
+    The header names the columns rather than holding values, so a row read
+    by position can be the header. A check that read the first line of
+    "sinfo -o '%G'" read the word "GRES" and reported a partition with no
+    GPU in it, for a job that had two L40S cards on it.
+    """
+    out = _run_setup_functions(tmp_path, "gpu_partitions", table=True)
+    partitions = out.strip().splitlines()
+    assert "gpulong" in partitions
+    assert "PARTITION" not in partitions
+    assert not any("TIMELIMIT" in p for p in partitions)
+
+
+def test_the_partitions_are_found_in_the_table_format_too(tmp_path):
+    """The same list, when sinfo answers in its own layout rather than pipes."""
+    piped = set(_run_setup_functions(tmp_path, "gpu_partitions").split())
+    tabled = set(_run_setup_functions(tmp_path, "gpu_partitions", table=True).split())
+    assert piped == tabled
+    assert "gpulong" in tabled
+
+
+def test_the_partition_limit_is_read_from_scontrol(tmp_path):
+    """scontrol answers with name=value pairs, which are unambiguous."""
+    out = _run_setup_functions(tmp_path, "partition_limit gpulong")
+    assert out.strip() == "4-00:01:00"
+
+
+def test_the_partition_limit_is_not_the_header(tmp_path):
+    """The header names the column, it does not hold the wall clock."""
+    out = _run_setup_functions(tmp_path, "partition_limit gpulong", table=True)
+    assert out.strip() == "4-00:01:00"
+    assert "TIMELIMIT" not in out
+
+
+def test_the_job_reads_the_partition_resources_from_scontrol(tmp_path):
+    """sinfo's header is what broke the first version of this check."""
+    job = JOB_SCRIPT.read_text(encoding="utf-8")
+    assert 'scontrol show partition "${SLURM_JOB_PARTITION}"' in job
+    # The comment explains what went wrong and names the command that caused
+    # it, so the check is on the commands rather than on the whole file.
+    commands = [
+        line.strip()
+        for line in job.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert not any("sinfo -o '%G'" in line for line in commands)
+
+
+def test_the_resources_check_never_ends_the_run(tmp_path):
+    """A job with two L40S cards on it must not be killed by a bad read.
+
+    The authoritative answer to "is there a GPU here" is nvidia-smi, which
+    has already run by that point. The partition check warns and moves on.
+    """
+    job = JOB_SCRIPT.read_text(encoding="utf-8")
+    start = job.index("PARTITION_GRES=")
+    end = job.index("# The partition the setup script chose", start)
+    block = job[start:end]
+    assert "exit" not in block
+    assert "fail " not in block
+    assert "log " in block
 
 
 def test_the_wall_clocks_are_read_in_slurms_own_format(tmp_path):
