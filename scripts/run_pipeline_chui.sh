@@ -42,12 +42,14 @@
 
 set -uo pipefail
 
+log()  { printf '%s [pipeline] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
+fail() { printf '%s [pipeline] ERROR: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+
 # --------------------------------------------------------------------------
 # Configuration
 # --------------------------------------------------------------------------
 
 SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-REPO_DIR="${MEDIAGEN_REPO_DIR:-$(cd "${SCRIPT_PATH%/scripts/run_pipeline_chui.sh}" && pwd)}"
 
 # The scratch filesystem. The environment file written by setup_chui.sh sets
 # this, and it is the fallback for a job that is run by hand. The cluster
@@ -79,6 +81,50 @@ if [ -f "${ENV_FILE}" ]; then
   . "${ENV_FILE}"
 fi
 
+# Where the repository is.
+#
+# Slurm copies the batch script into its own spool directory before it runs
+# it, so the path of this file is not the path of the checkout, and a script
+# that looks for the checkout by its own path finds the spool directory
+# instead. That is not a corner case: it is what every sbatch submission
+# does, and a job that was submitted from the checkout cannot find the
+# checkout by looking at itself.
+#
+# Two other places know the answer. Slurm records the directory the job was
+# submitted from, and the setup script writes the path of the checkout into
+# the environment file, which is read just above. A candidate is only
+# accepted when it holds the files the pipeline reads, so a directory that
+# merely has the right name is not mistaken for the repository.
+is_repo_dir() {
+  [ -f "$1/data/origins.csv" ] || [ -f "$1/scripts/run_pipeline_chui.sh" ]
+}
+
+find_repo_dir() {
+  local candidate
+  for candidate in \
+    "${MEDIAGEN_REPO_DIR:-}" \
+    "${SLURM_SUBMIT_DIR:-}" \
+    "${PWD}" \
+    "$(dirname "${SCRIPT_PATH}")"; do
+    if [ -n "${candidate}" ] && is_repo_dir "${candidate}"; then
+      (cd "${candidate}" && pwd)
+      return 0
+    fi
+  done
+  return 1
+}
+
+REPO_DIR="$(find_repo_dir || true)"
+if [ -z "${REPO_DIR}" ]; then
+  fail "the repository could not be found"
+  fail "Slurm runs this script from its own spool directory, so it cannot find the"
+  fail "checkout by looking at itself. Submit the job from the repository, which is"
+  fail "where it was submitted from, or name the checkout explicitly:"
+  fail "  cd ~/personalized-media-factory-workspace"
+  fail "  sbatch scripts/run_pipeline_chui.sh"
+  exit 1
+fi
+
 # The job runs offline.
 #
 # The compute nodes of this cluster have no route out to the internet, so a
@@ -95,7 +141,7 @@ export HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}"
 export SCRATCH_ROOT
 export PYTHONPATH="${REPO_DIR}/src${PYTHONPATH:+:${PYTHONPATH}}"
 
-cd "${REPO_DIR}" || exit 1
+cd "${REPO_DIR}" || { fail "cannot enter ${REPO_DIR}"; exit 1; }
 
 FAILED_STAGES=""
 COMPLETED_STAGES=""
@@ -103,9 +149,6 @@ COMPLETED_STAGES=""
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
-
-log()  { printf '%s [pipeline] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
-fail() { printf '%s [pipeline] ERROR: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >&2; }
 
 stage_requested() {
   case ",${STAGES}," in
@@ -528,14 +571,38 @@ done
 #
 # It is reported rather than costed: waiting for a node is not using one, so
 # it does not belong in the fixed cost of the run.
-QUEUE_S=""
-if [ -n "${SLURM_JOB_ID:-}" ] && command -v scontrol >/dev/null 2>&1; then
-  SUBMITTED="$(scontrol show job "${SLURM_JOB_ID}" 2>/dev/null \
+# The queue time is the wait for a node, and it is reported rather than
+# costed, because the cluster does not bill for it.
+#
+# It is only reported when it is a number that means something. This cluster
+# answers a submit time of zero, and the difference between that and the
+# start time is the epoch itself, which reads as a wait of fifty-seven
+# years. A number that cannot be right is not reported at all.
+queue_seconds() {
+  local submitted=""
+  local start="${SLURM_JOB_START_TIME:-}"
+  local queue=0
+
+  [ -n "${SLURM_JOB_ID:-}" ] || return 1
+  command -v scontrol >/dev/null 2>&1 || return 1
+  [ -n "${start}" ] || return 1
+
+  submitted="$(scontrol show job "${SLURM_JOB_ID}" 2>/dev/null \
     | sed -n 's/.*SubmitTime=\([0-9]*\).*/\1/p' | head -n 1)"
-  if [ -n "${SUBMITTED}" ] && [ -n "${SLURM_JOB_START_TIME:-}" ]; then
-    QUEUE_S=$(( SLURM_JOB_START_TIME - SUBMITTED ))
-    log "queue time: ${QUEUE_S} s (waiting for a node, not using one)"
-  fi
+  [ -n "${submitted}" ] || return 1
+
+  queue=$(( start - submitted ))
+  [ "${queue}" -ge 0 ] || return 1
+  [ "${queue}" -le 2592000 ] || return 1
+
+  printf '%s\n' "${queue}"
+}
+
+QUEUE_S="$(queue_seconds || true)"
+if [ -n "${QUEUE_S}" ]; then
+  log "queue time: ${QUEUE_S} s (waiting for a node, not using one)"
+else
+  log "queue time: not reported, the cluster did not give a usable submit time"
 fi
 
 if [ -n "${FAILED_STAGES}" ]; then
