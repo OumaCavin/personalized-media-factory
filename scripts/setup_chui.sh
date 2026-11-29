@@ -597,7 +597,10 @@ else
 fi
 
 print_step "Installing the project and the modelling stack"
-pip_install install --no-cache-dir -e "${REPO_DIR}[gpu]"
+# The dev extra is included because the last step of this script runs the
+# test suite. Without pytest the step below can only report that it could
+# not run, which tells nobody anything.
+pip_install install --no-cache-dir -e "${REPO_DIR}[gpu,dev]"
 
 print_step "Checking that the stack imports"
 if ! python -c 'import diffusers, transformers, accelerate; print("diffusers", diffusers.__version__); print("transformers", transformers.__version__)' 2>/dev/null; then
