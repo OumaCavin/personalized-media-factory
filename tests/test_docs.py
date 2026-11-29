@@ -254,6 +254,7 @@ def test_the_troubleshooting_cover_the_failures_the_cluster_actually_produced():
         "/data/origins.csv",
         "offline mode is enabled",
         "Your connection to the remote server has been terminated",
+        "reports no usable GPU",
     ):
         assert phrase in text, phrase
 

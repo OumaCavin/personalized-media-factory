@@ -71,6 +71,73 @@ def _run_find_repo_dir(tmp_path: Path, env: dict[str, str], script_path: str) ->
     return result.stdout.strip()
 
 
+def _run_gpu_check(tmp_path: Path, nvidia_smi_output: str) -> tuple[int, str]:
+    """Run the GPU check of the job script against a fake nvidia-smi."""
+    stub = tmp_path / "nvidia-smi"
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        f"cat <<'EOF'\n{nvidia_smi_output}\nEOF\n",
+        encoding="utf-8",
+    )
+    stub.chmod(0o755)
+
+    job = JOB_SCRIPT.read_text(encoding="utf-8")
+    start = job.index("# The GPU check.")
+    end = job.index("# The resources of the partition this job landed on.", start)
+    block = job[start:end]
+
+    runner = (
+        "set -uo pipefail\n"
+        f'export PATH="{tmp_path}:$PATH"\n'
+        'export SLURM_JOB_NODELIST="hpc-icolo-09"\n'
+        "log()  { printf '%s [pipeline] %s\\n' \"$*\"; }\n"
+        "fail() { printf '%s [pipeline] ERROR: %s\\n' \"$*\" >&2; }\n"
+        + block
+        + '\necho "REACHED THE END"\n'
+    )
+    result = subprocess.run(["bash", "-c", runner], capture_output=True, text=True)
+    return result.returncode, result.stdout + result.stderr
+
+
+def test_a_node_with_a_gpu_passes_the_check(tmp_path):
+    """The ordinary case: the node has the cards, so the run goes on."""
+    code, out = _run_gpu_check(
+        tmp_path,
+        "NVIDIA L40S, 46068 MiB\nNVIDIA L40S, 46068 MiB",
+    )
+    assert code == 0
+    assert "REACHED THE END" in out
+    assert "no usable GPU" not in out
+
+
+def test_a_node_with_no_visible_device_ends_the_run_there(tmp_path):
+    """A node whose driver sees no card cannot run a single stage.
+
+    The job that found this out was a job on a node called hpc-icolo-09,
+    which reported no devices to nvidia-smi and then reported a CUDA
+    initialization error to PyTorch a minute and a half later, inside the
+    first stage. The run has to end where the answer is, with the name of
+    the node and the command that skips it.
+    """
+    code, out = _run_gpu_check(tmp_path, "No devices were found")
+    assert code == 1
+    assert "REACHED THE END" not in out
+    assert "no usable GPU" in out
+    assert "hpc-icolo-09" in out
+    assert "--exclude=hpc-icolo-09" in out
+
+
+def test_a_broken_driver_ends_the_run_there(tmp_path):
+    """A driver that cannot be initialised is the same situation."""
+    code, out = _run_gpu_check(
+        tmp_path,
+        "Failed to initialize NVML: Driver/library version mismatch",
+    )
+    assert code == 1
+    assert "REACHED THE END" not in out
+    assert "no usable GPU" in out
+
+
 def test_the_job_finds_the_repository_from_the_submit_directory(tmp_path):
     """Slurm records the directory the job was submitted from.
 
