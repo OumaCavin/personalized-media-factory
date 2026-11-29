@@ -225,6 +225,19 @@ internet. A cache that genuinely does not hold the weights ends the job with
 the command that fills it; a check that could not be answered warns and lets
 the stages report a missing file by name.
 
+The transfer of the weights themselves is long enough to be cut. The Hub
+library keeps what it has fetched, so running it again continues from where
+it stopped, and the setup script retries it. Running it detached keeps a
+closed shell from ending it:
+
+```bash
+cd ~/personalized-media-factory-workspace
+source ~/scratch/mediafactory/chui_env.sh
+nohup python scripts/fetch_weights.py \
+  > ~/scratch/mediafactory/logs/fetch_weights.log 2>&1 &
+tail -f ~/scratch/mediafactory/logs/fetch_weights.log
+```
+
 The workspace folder can be called anything: both cluster scripts find the
 repository relative to their own path, so the name is yours to choose.
 

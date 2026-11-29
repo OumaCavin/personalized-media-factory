@@ -484,6 +484,25 @@ working login node as a dead one and stop before the download, so a fresh
 machine never fetched the weights at all. A check that asks the wrong node
 learns nothing about the thing it is checking.
 
+The transfer itself is another matter. Sixty gigabytes over a route that a
+shared cluster can cut is a long time to stay connected, and the first
+attempt here ended at two gigabytes out of nineteen with "your connection to
+the remote server has been terminated". The Hub library keeps what it has
+already fetched, so the next attempt continues from there, and the setup
+script now retries the transfer instead of treating a cut connection as a
+dead machine. Two things make it steadier: running it detached, so that a
+closed shell cannot end it, and a Hugging Face token, because an anonymous
+download is rate limited and a throttled one is likelier to be cut. The
+token is exported in the shell and never written to the repository.
+
+```bash
+cd ~/personalized-media-factory-workspace
+source ~/scratch/mediafactory/chui_env.sh
+nohup python scripts/fetch_weights.py \
+  > ~/scratch/mediafactory/logs/fetch_weights.log 2>&1 &
+tail -f ~/scratch/mediafactory/logs/fetch_weights.log
+```
+
 ### Every later run
 
 Only the first run needs the clone. After that the repository is pulled, the
@@ -675,6 +694,7 @@ Devlab you left running keeps charging for its disk.
 | The numbers say `course-reference-run` | You are still reading the reference data | Point `--metrics` at your own metrics file |
 | `Disk quota exceeded` during the cluster setup | A cache landed in the home directory | `rm -rf ~/.cache/pip ~/.conda/pkgs`, then re-run `./scripts/setup_chui.sh` |
 | The cluster job fails in the first minutes with a download error | The weights were not fetched on the login node | `source <scratch>/chui_env.sh && python scripts/fetch_weights.py`, then submit again |
+| The weight transfer stops with "Your connection to the remote server has been terminated" | The cluster cut the transfer, or the shell that started it went away | Run it again: the Hub library keeps what it fetched, so the next attempt continues. Run it detached so a closed session does not end it, and follow the log |
 | The cluster job says `offline mode is enabled` and ends | The cache check asked the Hub, which a compute node cannot reach | Pull the current repository: the check reads the cache and nothing else |
 | The setup says `The Hugging Face Hub cannot be reached (exit 4)` | Exit 4 means the cache does not hold the weights yet | Pull the current repository: exit 4 is now reported as "not cached yet" and the fetch continues |
 | The cluster job says `nvidia-smi is not available` | The job ran on a partition without a GPU | `sbatch --partition=<gpu partition> scripts/run_pipeline_chui.sh`; `scontrol show partition` lists every partition and the `Gres` it holds, without a header |
