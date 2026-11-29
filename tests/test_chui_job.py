@@ -215,6 +215,17 @@ def test_the_resubmission_is_capped(tmp_path):
     assert "--exclude=hpc-icolo-09" in out
 
 
+def test_each_stage_log_carries_the_job_id(tmp_path):
+    """A job that is submitted again must not overwrite the log before it.
+
+    The run that produced the assets is the evidence of what the run cost
+    and how long it took. A later job that finds the assets already on disk
+    and says so is not that evidence, and it used to replace it.
+    """
+    job = JOB_SCRIPT.read_text(encoding="utf-8")
+    assert "stage_${stage}_${SLURM_JOB_ID:-norun}.log" in job
+
+
 def test_the_job_finds_the_repository_from_the_submit_directory(tmp_path):
     """Slurm records the directory the job was submitted from.
 

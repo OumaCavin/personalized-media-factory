@@ -183,7 +183,13 @@ mark_failed() { FAILED_STAGES="${FAILED_STAGES} $1"; }
 # pipeline, because tee succeeds even when the stage does not.
 run_stage() {
   local stage="$1"
-  local stage_log="${SCRATCH_ROOT}/logs/stage_${stage}.log"
+  # The job id is in the name, because a job that is submitted again writes
+  # over the log of the job before it. The run that did the work is then
+  # gone from the logs, and the log of the run that found the work already
+  # done is what is left. That happened here: the stage logs of the run
+  # that produced the assets were replaced by the logs of the run that
+  # found them on disk.
+  local stage_log="${SCRATCH_ROOT}/logs/stage_${stage}_${SLURM_JOB_ID:-norun}.log"
   local status=0
 
   mkdir -p "${SCRATCH_ROOT}/logs"
