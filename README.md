@@ -288,7 +288,10 @@ with `sinfo` and checks the job's wall clock against the limit the partition
 allows.
 
 The steps are resumable, so a job that hits the wall clock can be submitted
-again and continues where it stopped. The walkthrough has the detail:
+again and continues where it stopped. A node whose driver cannot see its own
+card is skipped the same way: the job ends where `nvidia-smi` reports the
+problem, naming the node, and submits itself again without it. The walkthrough
+has the detail:
 [Running on the KENET CHUI cluster](docs/module-1-walkthrough.md#running-on-the-kenet-chui-cluster).
 
 ## The cost model in one box

@@ -586,6 +586,26 @@ never mistaken for the repository. Submitting the job from the checkout
 therefore works, and so does running it from anywhere else as long as the
 environment file is there.
 
+### A node without a usable GPU
+
+A shared cluster keeps its broken nodes in the pool. One of them, hpc-icolo-09,
+reported no devices to nvidia-smi while Slurm counted a card on it, and a job
+that landed there died in its first minute. The same node was picked again by
+the next submission.
+
+Two things came out of it. The job now ends where nvidia-smi answers, rather
+than ninety seconds later inside the first stage where PyTorch reports the
+same fact in a form that names neither the node nor the reason, and the
+failure prints what the allocation said, what the environment said and what
+the node exposed, because a card that Slurm counted and a card the driver
+cannot open look the same from the outside.
+
+And the job submits itself again, without that node. The nodes that have
+failed this way are kept in `broken_nodes` on scratch and are left out of
+every later submission, so the second attempt of a chain does not land on the
+node that broke the first one. The chain is capped at three attempts, so a
+cluster where nothing works stops instead of looping.
+
 ### Where the weights are
 
 They are on scratch, not in the home directory, and they are stored once and
@@ -754,7 +774,7 @@ Devlab you left running keeps charging for its disk.
 | The numbers say `course-reference-run` | You are still reading the reference data | Point `--metrics` at your own metrics file |
 | `Disk quota exceeded` during the cluster setup | A cache landed in the home directory | `rm -rf ~/.cache/pip ~/.conda/pkgs`, then re-run `./scripts/setup_chui.sh` |
 | The cluster job fails in the first minutes with a download error | The weights were not fetched on the login node | `source <scratch>/chui_env.sh && python scripts/fetch_weights.py`, then submit again |
-| The cluster job says `the driver on this node reports no usable GPU` | The card or the driver of that node is not healthy | Submit it again and let it land on another node, or skip the one: `sbatch --exclude=<node> scripts/run_pipeline_chui.sh` |
+| The cluster job says `the driver on this node reports no usable GPU` | The card or the driver of that node is not healthy | The job submits itself again without that node. If it does not, skip the node by hand: `sbatch --exclude=<node> scripts/run_pipeline_chui.sh` |
 | The stage dies with `CUDA is not available` or `CUDA unknown error` | The node had no usable GPU | Pull the current repository: the job now ends where nvidia-smi reports the problem, naming the node |
 | The cluster job says `the repository could not be found` | The job was submitted from somewhere that is not the checkout, and the environment file was not readable | Submit the job from the checkout: `cd ~/personalized-media-factory-workspace && sbatch scripts/run_pipeline_chui.sh` |
 | The cluster job fails on `/data/origins.csv` | The job did not find the checkout | Pull the current repository: the job now finds the checkout through Slurm's submit directory and the environment file |
