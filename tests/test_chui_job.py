@@ -71,7 +71,7 @@ def _run_find_repo_dir(tmp_path: Path, env: dict[str, str], script_path: str) ->
     return result.stdout.strip()
 
 
-def _run_gpu_check(tmp_path: Path, nvidia_smi_output: str) -> tuple[int, str]:
+def _run_gpu_check(tmp_path: Path, nvidia_smi_output: str, **extra: str) -> tuple[int, str]:
     """Run the GPU check of the job script against a fake nvidia-smi."""
     stub = tmp_path / "nvidia-smi"
     stub.write_text(
@@ -82,7 +82,7 @@ def _run_gpu_check(tmp_path: Path, nvidia_smi_output: str) -> tuple[int, str]:
     stub.chmod(0o755)
 
     job = JOB_SCRIPT.read_text(encoding="utf-8")
-    start = job.index("# The GPU check.")
+    start = job.index("# The nodes whose driver could not see a card")
     end = job.index("# The resources of the partition this job landed on.", start)
     block = job[start:end]
 
@@ -90,13 +90,30 @@ def _run_gpu_check(tmp_path: Path, nvidia_smi_output: str) -> tuple[int, str]:
         "set -uo pipefail\n"
         f'export PATH="{tmp_path}:$PATH"\n'
         'export SLURM_JOB_NODELIST="hpc-icolo-09"\n'
-        "log()  { printf '%s [pipeline] %s\\n' \"$*\"; }\n"
+        f'export SCRATCH_ROOT="{tmp_path}"\n'
+        f'export REPO_DIR="{tmp_path}"\n'
+        + "".join(f'export {k}="{v}"\n' for k, v in extra.items())
+        + "log()  { printf '%s [pipeline] %s\\n' \"$*\"; }\n"
         "fail() { printf '%s [pipeline] ERROR: %s\\n' \"$*\" >&2; }\n"
         + block
         + '\necho "REACHED THE END"\n'
     )
     result = subprocess.run(["bash", "-c", runner], capture_output=True, text=True)
     return result.returncode, result.stdout + result.stderr
+
+
+def _fake_sbatch(directory: Path) -> Path:
+    """A sbatch that records how it was called instead of submitting."""
+    record = directory / "sbatch_calls.txt"
+    script = directory / "sbatch"
+    script.write_text(
+        "#!/usr/bin/env bash\n"
+        f'printf "%s\\n" "$*" >> "{record}"\n'
+        'echo "Submitted batch job 99999"\n',
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    return record
 
 
 def test_a_node_with_a_gpu_passes_the_check(tmp_path):
@@ -136,6 +153,66 @@ def test_a_broken_driver_ends_the_run_there(tmp_path):
     assert code == 1
     assert "REACHED THE END" not in out
     assert "no usable GPU" in out
+
+
+def test_the_failure_reports_what_the_allocation_said(tmp_path):
+    """A card Slurm counted and a card the driver cannot open look alike.
+
+    The three lines that say what the allocation was, what the environment
+    said and what the node exposed are what tells them apart, and they are
+    the evidence a cluster administrator needs.
+    """
+    code, out = _run_gpu_check(
+        tmp_path,
+        "No devices were found",
+        CUDA_VISIBLE_DEVICES="0",
+        SLURM_JOB_GRES="gpu:1",
+    )
+    assert code == 1
+    assert "CUDA_VISIBLE_DEVICES: 0" in out
+    assert "Slurm allocation: gpu:1" in out
+    assert "device nodes:" in out
+
+
+def test_the_job_submits_itself_again_without_the_broken_node(tmp_path):
+    """A broken node stays in the pool, so the job leaves it out next time.
+
+    Otherwise every submission has to be told about the broken node by
+    hand, and the job that tells it is the one that has already died.
+    """
+    record = _fake_sbatch(tmp_path)
+    code, out = _run_gpu_check(tmp_path, "No devices were found")
+    assert code == 0, out
+    assert "Submitted batch job 99999" in out
+    calls = record.read_text(encoding="utf-8")
+    assert "--exclude=hpc-icolo-09" in calls
+    assert "RESUBMIT_ATTEMPT=2" in calls
+
+
+def test_the_broken_node_is_remembered_for_the_next_submission(tmp_path):
+    """The list of broken nodes is kept, so a second failure excludes both."""
+    record = _fake_sbatch(tmp_path)
+    broken = tmp_path / "broken_nodes"
+    broken.write_text("hpc-icolo-07\n", encoding="utf-8")
+    code, out = _run_gpu_check(tmp_path, "No devices were found")
+    assert code == 0, out
+    calls = record.read_text(encoding="utf-8")
+    assert "hpc-icolo-07" in calls
+    assert "hpc-icolo-09" in calls
+
+
+def test_the_resubmission_is_capped(tmp_path):
+    """A cluster where nothing works stops trying."""
+    record = _fake_sbatch(tmp_path)
+    code, out = _run_gpu_check(
+        tmp_path,
+        "No devices were found",
+        RESUBMIT_ATTEMPT="3",
+        RESUBMIT_ATTEMPTS="3",
+    )
+    assert code == 1, out
+    assert not record.exists() or record.read_text(encoding="utf-8") == ""
+    assert "--exclude=hpc-icolo-09" in out
 
 
 def test_the_job_finds_the_repository_from_the_submit_directory(tmp_path):
