@@ -566,6 +566,26 @@ environment and the caches are. Sourcing the file is only needed to run
 The scripts keep their executable bit in git, so a `git pull` does not need
 a `chmod` afterwards.
 
+### How the job finds the repository
+
+Slurm copies the batch script into its own spool directory and runs it from
+there, so the path of the script is not the path of the checkout. A script
+that looks for the checkout by its own path finds the spool directory
+instead, and the job is then handed a records path of `/data/origins.csv`
+because the repository is part of the path. That is what happened to the
+first job that reached the GPU on this cluster: it allocated both L40S
+cards, reported them, and failed in its first minute on a path that had
+nothing to do with the model.
+
+Two other places know the answer, and the job uses both. Slurm records the
+directory the job was submitted from in `SLURM_SUBMIT_DIR`, and the setup
+script writes the path of the checkout into the environment file, which the
+job reads before it looks. A candidate is only accepted when it holds the
+files the pipeline reads, so a directory that merely has the right name is
+never mistaken for the repository. Submitting the job from the checkout
+therefore works, and so does running it from anywhere else as long as the
+environment file is there.
+
 ### Where the weights are
 
 They are on scratch, not in the home directory, and they are stored once and
@@ -734,6 +754,8 @@ Devlab you left running keeps charging for its disk.
 | The numbers say `course-reference-run` | You are still reading the reference data | Point `--metrics` at your own metrics file |
 | `Disk quota exceeded` during the cluster setup | A cache landed in the home directory | `rm -rf ~/.cache/pip ~/.conda/pkgs`, then re-run `./scripts/setup_chui.sh` |
 | The cluster job fails in the first minutes with a download error | The weights were not fetched on the login node | `source <scratch>/chui_env.sh && python scripts/fetch_weights.py`, then submit again |
+| The cluster job says `the repository could not be found` | The job was submitted from somewhere that is not the checkout, and the environment file was not readable | Submit the job from the checkout: `cd ~/personalized-media-factory-workspace && sbatch scripts/run_pipeline_chui.sh` |
+| The cluster job fails on `/data/origins.csv` | The job did not find the checkout | Pull the current repository: the job now finds the checkout through Slurm's submit directory and the environment file |
 | The weight transfer stops with "Your connection to the remote server has been terminated" | The cluster cut the transfer, or the shell that started it went away | Run it again: the Hub library keeps what it fetched, so the next attempt continues. Run it detached so a closed session does not end it, and follow the log |
 | The cluster job says `offline mode is enabled` and ends | The cache check asked the Hub, which a compute node cannot reach | Pull the current repository: the check reads the cache and nothing else |
 | The setup says `The Hugging Face Hub cannot be reached (exit 4)` | Exit 4 means the cache does not hold the weights yet | Pull the current repository: exit 4 is now reported as "not cached yet" and the fetch continues |
