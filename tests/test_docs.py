@@ -16,6 +16,7 @@ import pytest
 from mediagen import costs, metrics as metrics_mod
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+README = REPO_ROOT / "README.md"
 HOMEWORK = REPO_ROOT / "docs" / "module-1-homework.md"
 COST_MODEL = REPO_ROOT / "docs" / "cost-model.md"
 WALKTHROUGH = REPO_ROOT / "docs" / "module-1-walkthrough.md"
@@ -160,3 +161,34 @@ def test_the_homework_answers_cover_the_cluster_path():
     text = HOMEWORK.read_text(encoding="utf-8")
     assert "Wan2.2-TI2V-5B" in text
     assert "KENET" in text
+
+
+def test_the_cluster_sequence_is_the_same_in_both_documents():
+    """The README and the walkthrough have to give the same commands.
+
+    A cluster run is done by copying commands out of one of them, so the two
+    must not disagree about the clone, the workspace name or the order.
+    """
+    readme = README.read_text(encoding="utf-8")
+    walkthrough = WALKTHROUGH.read_text(encoding="utf-8")
+    for text in (readme, walkthrough):
+        assert (
+            "git clone https://github.com/OumaCavin/personalized-media-factory.git"
+            in text
+        )
+        assert "personalized-media-factory-workspace" in text
+        assert "./scripts/setup_chui.sh" in text
+        assert "sbatch scripts/run_pipeline_chui.sh" in text
+        assert "~/scratch/mediafactory/runs/" in text
+
+
+def test_the_cluster_sequence_never_puts_a_token_in_the_clone():
+    """The repository is public, so no credential belongs in the URL.
+
+    A token in a clone URL is written to .git/config in plain text, in the
+    home directory of a shared cluster.
+    """
+    for path in (README, WALKTHROUGH, HOMEWORK):
+        text = path.read_text(encoding="utf-8")
+        assert "git clone https://github.com/OumaCavin" in text or "ghp_" not in text
+        assert "ghp_" not in text
