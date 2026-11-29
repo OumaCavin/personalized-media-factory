@@ -199,7 +199,8 @@ def _analysis_inputs(
     document, provenance = metrics_mod.load_metrics(args.metrics)
     prices = _load_json(Path(args.prices))
     api_prices = _load_json(Path(args.api_prices))
-    gpu = _find_gpu_price(prices, args.platform)
+    platform = args.platform or document.get("platform") or H100.platform
+    gpu = _find_gpu_price(prices, platform)
     price = float(args.price_per_hour if args.price_per_hour is not None else gpu["on_demand_per_hour"])
     service, num_frames, fps = _select_api_service(document, api_prices, args)
     api_price = costs.api_price_for_clip(
@@ -594,7 +595,12 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--metrics", default=str(DEFAULT_METRICS))
         command.add_argument("--prices", default=str(DEFAULT_PRICES))
         command.add_argument("--api-prices", default=str(DEFAULT_API_PRICES))
-        command.add_argument("--platform", default=H100.platform)
+        # The platform defaults to the one the run was recorded on, because
+        # a metrics file that says it ran on an L40S has to be costed at the
+        # price of an L40S. It used to default to the H100, which priced
+        # every other run at more than three times its real cost and made
+        # a cheap run look as if it never broke even.
+        command.add_argument("--platform", default=None)
         command.add_argument("--price-per-hour", type=float, default=None)
         command.add_argument(
             "--api-endpoint", default="fal-ai/wan/v2.2-a14b/image-to-video"
@@ -605,10 +611,13 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--step", action="append", default=None, help="step to analyse"
         )
+        # The default is left unset on purpose. An append action appends to
+        # a list default in place, so "--step clip" would have produced
+        # ["clip", "clip"] and analysed the same step twice.
         if name == "report":
-            command.set_defaults(func=cmd_report, step=["clip"])
+            command.set_defaults(func=cmd_report)
         else:
-            command.set_defaults(func=cmd_analyze, step=["clip"])
+            command.set_defaults(func=cmd_analyze)
 
     compare = sub.add_parser("compare", help="compare one step across several GPUs")
     compare.add_argument("--runs", action="append", required=True,
