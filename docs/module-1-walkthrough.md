@@ -606,6 +606,15 @@ every later submission, so the second attempt of a chain does not land on the
 node that broke the first one. The chain is capped at three attempts, so a
 cluster where nothing works stops instead of looping.
 
+The setup script reads the same file, so it prints the command that skips
+the node, ready to be copied:
+
+```
+  # the nodes below could not see their own card, so they are left out
+  #   hpc-icolo-09
+  # sbatch --exclude=hpc-icolo-09 scripts/run_pipeline_chui.sh
+```
+
 ### Where the weights are
 
 They are on scratch, not in the home directory, and they are stored once and
