@@ -468,6 +468,31 @@ sells the same model: `fal-ai/wan/v2.2-5b/image-to-video` at **$0.15 per
 video** for up to 161 frames. That is a flat price per clip rather than a
 price per second, and it is the price the analysis uses for this path.
 
+#### What the run produced
+
+![The ten frames the run animated](../data/own_runs/assets/contact-sheet.png)
+
+The ten frames above are the ones that were animated, one per origin, in the
+order of `data/origins.csv`. The animation for Nyeri is in the repository as
+`data/own_runs/assets/o01/clip.mp4`, and these are its first, its middle and
+its last frame:
+
+![Three frames of the Nyeri clip](../data/own_runs/assets/o01/clip-frames.png)
+
+Look at the left-hand clip. Nyeri came out with black bars down both sides.
+Sana composed it in portrait inside the 512x512 canvas it was given and
+padded the sides with black, and the crop into the clip's 832x480 shape kept
+that padding: 107 pixels on the left and 126 on the right of the first frame.
+The other nine illustrations fill the canvas edge to edge, so this is one
+origin in ten and not a fault of the pipeline.
+
+Two things would fix it for a later run, and neither changes the cost model.
+Draw the illustration at the clip's shape rather than in a square, or crop
+the illustration to its painted content before it is resized into the frame.
+The first is cheaper, because the second only moves the bars from the sides
+to the top and the bottom. The pipeline in this repository is left as it was
+for this run, so that it reproduces what was measured.
+
 ### The three steps
 
 Everything large goes to the scratch filesystem. The cluster banner asks for

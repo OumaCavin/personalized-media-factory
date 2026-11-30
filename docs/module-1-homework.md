@@ -69,6 +69,34 @@ Step by step for everything the course asks for in Module 1, including the
 credit redemption path and the region choice, is in
 [module-1-walkthrough.md](module-1-walkthrough.md).
 
+## What the run produced
+
+The run is not only a table of numbers. It made ten animated origin cards,
+and the assets are in the repository, so that they can be looked at rather
+than taken on trust. These are the ten frames that were animated, one per
+origin, in the order of `data/origins.csv`:
+
+![The ten frames the run animated](../data/own_runs/assets/contact-sheet.png)
+
+And this is the Nyeri animation, at its first, its middle and its last frame:
+
+![Three frames of the Nyeri clip](../data/own_runs/assets/o01/clip-frames.png)
+
+The clip is in the repository as well, as
+`data/own_runs/assets/o01/clip.mp4`: 832x480, 121 frames at 24 fps, 5.04
+seconds of H.264. The other nine clips, and the illustration and the first
+frame of every origin, are in the run directory on the cluster.
+
+One thing in that contact sheet is a defect and not a feature, so it is worth
+saying plainly. One origin in ten, Nyeri, came out with black bars down both
+sides. Sana composed it in portrait inside the 512x512 canvas it was given
+and padded the sides with black, and the crop into the clip's 832x480 shape
+kept that padding. The other nine illustrations fill the canvas edge to edge
+and have no bars. The fix for a later run is to draw the illustration at the
+clip's shape, or to crop the illustration to its painted content before it is
+resized. The pipeline in this repository is left as it was for this run, so
+that it reproduces what was measured.
+
 The engine was validated against the course's own published results before
 being used for anything else: it reproduces the published breakevens of 15
 clips on an H100, 12 on an H200 and 3 on an RTX PRO 6000, the published

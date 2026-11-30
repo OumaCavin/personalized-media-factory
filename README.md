@@ -185,6 +185,11 @@ The file the job wrote is kept byte for byte next to it in
 `data/own_runs/raw/`, and the two differences between it and the analysis
 input are documented in `data/own_runs/README.md`.
 
+The run also made the assets, and they are in the repository too. These are
+the ten frames it animated, one per origin:
+
+![The ten frames the run animated](data/own_runs/assets/contact-sheet.png)
+
 ```bash
 # 1. Clone the repository into your workspace folder.
 #    The repository is public, so no token goes into the URL and none is
