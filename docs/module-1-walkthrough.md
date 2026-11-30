@@ -816,6 +816,41 @@ of 48 GB would have failed. The CPU time is 2,274 seconds of the 35,456 CPU
 seconds the allocation held, which is 6.4%: this is a GPU job, and the
 sixteen cores are there to feed it.
 
+### Running it again, and why a week is worth it
+
+The one number in the answers that is a single measurement rather than a
+median is the load of the clip model into GPU memory, 147.566 s. It is the
+input the breakeven turns on, and a single run puts a single number at the
+centre of the whole answer. Three runs on the same node turn it into a median
+with a range around it.
+
+The run directory is named after the date, so a later run lands beside the
+first one rather than over it, and the first run keeps its measurements:
+
+```bash
+cd ~/personalized-media-factory-workspace
+git pull origin main
+sbatch scripts/run_pipeline_chui.sh
+```
+
+Two things to know before you submit the numbers. The queue wait was four
+hours and thirty-nine minutes for the run of 29 November, so a job started on
+Monday may not start until Tuesday: submit early, and leave room for the
+wait. And the job now takes its queue time from the accounting database, so
+the log of the later run states the wait instead of saying that it cannot be
+reported.
+
+To see two runs side by side, the comparison command takes both of them:
+
+```bash
+python -m mediagen compare --price-per-hour 1.35 --api-price 0.15 \
+  --runs l40s-2026-11-29=data/own_runs/chui_l40s_2026-11-29.json \
+  --runs l40s-2026-12-01=data/own_runs/chui_l40s_2026-12-01.json
+```
+
+Each run reads its own startup from its own metrics file, so the two are
+priced as they were measured.
+
 ### What to write in the homework for a cluster run
 
 | Field | What to write |
