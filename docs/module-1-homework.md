@@ -118,7 +118,7 @@ the unit economics actually matter.
 | --- | --- |
 | Which model | Wan2.2-TI2V-5B (`Wan-AI/Wan2.2-TI2V-5B-Diffusers`, revision `b8fff7315c768468a5333511427288870b2e9635`), image to video, 832x480, 121 frames at 24 fps, fed by an illustration drawn with Sana (`Efficient-Large-Model/Sana_1600M_1024px_diffusers`, revision `ac0da2ff55fbe434795be0dce883042e4d49e2fc`). Both Apache-2.0. Sana draws the frame, Wan2.2 animates it, and the animation is the asset |
 | Which modality | **Video** (image to video). The intermediate frame it animates is Image (text to image) |
-| How did you run it | **Batch job.** One Slurm job on the KENET CHUI cluster on one GPU: one startup, one model load per model, ten animations back to back. The weights are already on the shared filesystem, so there is no image to pull and no machine to start |
+| How did you run it | **Batch job.** One Slurm job on the KENET CHUI cluster, 16 CPUs and 64 GB of memory on one node with one NVIDIA L40S: one startup, one model load per model, ten animations back to back, 36 minutes and 56 seconds of node time. The weights are already on the shared filesystem, so there is no image to pull and no machine to start |
 | Which GPU | **NVIDIA L40S**, 48 GB (`gpu-l40s-a`, `eu-north1`). The A14B model of the H100 path asks for at least 80 GB of VRAM and does not fit; on a 48 GB card the clip model becomes Wan2.2-TI2V-5B, which peaks at 27.89 GB |
 | Median generation time per asset | **186.3 s** for the clip (121 frames at 24 fps, so 5.04 s of video). **187.8 s** for the whole card: 1.3 s for the illustration, 0.2 s to crop it into the clip's frame, 186.3 s for the animation |
 | Projected cost per asset at N = 1000 | **$0.0700** for the clip and **$0.0705** for the whole origin card, at the L40S on demand price of $1.35 per GPU hour |
@@ -253,14 +253,20 @@ One job, ten origins, from the job starting to the last frame:
 
 | Run | Card and price | Run time | Run cost |
 | --- | --- | ---: | ---: |
-| **This run**, KENET CHUI cluster | L40S at $1.35 per GPU hour | 2,215 s | **$0.83** |
+| **This run**, KENET CHUI cluster | L40S at $1.35 per GPU hour | 2,216 s | **$0.83** |
 | The course's run, Nebius | H100 at $4.50 per GPU hour | 2,072 s | $2.59 |
 | The course's run, Nebius | H100 at $2.07 per GPU hour | 2,072 s | $1.19 |
 
 The same ten origins cost $0.83 on a shared cluster and $2.59 on a serverless
 GPU. Roughly 14% of the cluster run is the two model loads and the startup,
-315 s of the 2,215 s, which is the number to attack before anyone thinks about
+315 s of the 2,216 s, which is the number to attack before anyone thinks about
 making the model faster.
+
+The 2,216 s is what the cluster's accounting says the job held the node for.
+It also says the job waited 4 hours and 39 minutes to get that node, and that
+wait is not in the cost, because waiting for a node is not using one. It is
+in the schedule, and it is the reason the ten origins are worth doing in one
+job rather than one at a time.
 
 On Nebius the price moves, because a preemptible GPU is priced by the
 market. On a shared cluster it does not: the card is a fixed cost per hour,

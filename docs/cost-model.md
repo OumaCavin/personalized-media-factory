@@ -247,6 +247,12 @@ course's own lesson quotes $1.5484 per hour, read on 11 November 2026. Both
 are in the tables above because the difference moves the cost per asset, and
 at the lower preemptible rate the breakeven falls to a single asset.
 
+The whole run is 2,216 s of node time, which is what the cluster's accounting
+recorded for job 63500, and 0.6156 node hours. At $1.35 per GPU hour that is
+$0.83 for the ten origins. The job also waited 4 hours and 39 minutes for its
+node before it started, and that wait is not in the figure: waiting for a node
+is not using one.
+
 ## What the projection leaves out
 
 Every number above is a projection from measured times and a published price.
@@ -257,6 +263,10 @@ What a run actually cost is in Billing to Usage. The gaps are:
 - **The warm up.** The first asset of each model is several times slower than
   the rest. It is paid once per run, and it is one reason the median is the
   right statistic for the per asset time.
+- **The wait for a node.** The own run waited 4 hours and 39 minutes for its
+  node. It is not billed as GPU time and it is not in the fixed cost, but it
+  is in the schedule, and it is why a batch of ten is worth more than ten
+  single assets.
 - **Everything around the run.** Failed runs, retries, engineering time, bucket
   storage and egress, and the difference in quality against an API. Each of
   these makes self hosting look cheaper than it is.

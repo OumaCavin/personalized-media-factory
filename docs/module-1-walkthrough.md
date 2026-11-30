@@ -771,7 +771,27 @@ computed from your own measured median and load times, so the number in your
 submission is yours and not the course's.
 
 The queue time is reported but not costed: waiting for a node is not using
-one.
+one. It is worth having though, and the run of 29 November 2026 shows what it
+is worth: the job was submitted at 11:25 and started at 16:04, so it waited
+**4 hours and 39 minutes** for a node. The job could not report that itself,
+because this cluster answers a submit time of zero, and the accounting
+database has it:
+
+```bash
+sacct -j <jobid> --format=JobID,Partition,AllocTRES%40,Elapsed,Submit,Start,End,MaxRSS,TotalCPU,State
+```
+
+The batch job now asks `sacct` for the submit time when its own metadata has
+none, so a later run reports the wait without anyone having to go and look.
+
+The same record says what the job actually held: 16 CPUs, one L40S, 64 GB of
+memory and one node, for 36 minutes and 56 seconds, with a peak resident
+memory of **47.54 GiB**, which is 74% of the memory it asked for. The card has
+48 GB of VRAM and the clip model peaks at 27.89 GB of it, but the worker also
+holds the weights in RAM before it moves them onto the card, so an allocation
+of 48 GB would have failed. The CPU time is 2,274 seconds of the 35,456 CPU
+seconds the allocation held, which is 6.4%: this is a GPU job, and the
+sixteen cores are there to feed it.
 
 ### What to write in the homework for a cluster run
 
