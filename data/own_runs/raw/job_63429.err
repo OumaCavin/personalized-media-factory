@@ -1,0 +1,7 @@
+2026-11-29 11:18:19 [pipeline] ERROR: the driver on this node reports no usable GPU: No devices were found 
+2026-11-29 11:18:19 [pipeline] ERROR: node: hpc-icolo-09
+2026-11-29 11:18:19 [pipeline] ERROR: The card or the driver of that node is not healthy, and every stage
+2026-11-29 11:18:19 [pipeline] ERROR: needs a working GPU, so there is nothing this job can do here.
+2026-11-29 11:18:19 [pipeline] ERROR: Submit it again and let it land on another node, or name the node
+2026-11-29 11:18:19 [pipeline] ERROR: to skip:
+2026-11-29 11:18:19 [pipeline] ERROR:   sbatch --exclude=hpc-icolo-09 scripts/run_pipeline_chui.sh

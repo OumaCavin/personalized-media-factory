@@ -1,0 +1,104 @@
+2026-11-29 16:04:52 [pipeline] job 63500 on node hpc-icolo-11, partition gpulong
+2026-11-29 16:04:52 [pipeline] stages requested: illustration,first_frame,clip
+2026-11-29 16:04:52 [pipeline] repository: /home/couma/personalized-media-factory-workspace
+2026-11-29 16:04:52 [pipeline] scratch root: /home/couma/scratch/mediafactory
+2026-11-29 16:04:52 [pipeline] run directory: /home/couma/scratch/mediafactory/runs/chui-20261129
+2026-11-29 16:04:52 [pipeline] partition gpulong allows 4-00:01:00; this job was given 08:00:00
+2026-11-29 16:04:52 [pipeline] sourced /home/couma/scratch/mediafactory/chui_env.sh
+2026-11-29 16:04:52 [pipeline] environment: /home/couma/scratch/mediafactory/conda_local/envs/mediagen
+2026-11-29 16:04:52 [pipeline] python: /home/couma/scratch/mediafactory/conda_local/envs/mediagen/bin/python Python 3.12.16
+2026-11-29 16:04:54 [pipeline] GPU: NVIDIA L40S, 46068 MiB 
+2026-11-29 16:04:54 [pipeline] the resources of partition gpulong could not be read; the GPU check above is the answer
+2026-11-29 16:04:54 [pipeline] free space:
+    home     warewulf:/home                 128G used of     238G,      99G free (57%)
+    scratch  172.16.0.14@tcp:/lustrefs       16T used of      19T,     3.0T free (84%)
+2026-11-29 16:05:19 [pipeline] torch 2.7.1+cu126
+2026-11-29 16:06:24 [pipeline] diffusers 0.39.0
+2026-11-29 16:06:35 [pipeline] transformers 5.13.1
+the weights are in the cache
+2026-11-29 16:06:37 [pipeline] startup: 105 s since the job was started
+2026-11-29 16:06:37 [pipeline] stage illustration: starting
+2026-11-29 16:06:37 [pipeline] stage illustration: running, its output is kept in /home/couma/scratch/mediafactory/logs/stage_illustration.log
+2026-11-29 16:06:37 [pipeline] illustration: drawing one illustration per origin with Sana
+records: 10 from /home/couma/personalized-media-factory-workspace/data/origins.csv
+out: /home/couma/scratch/mediafactory/runs/chui-20261129
+profile: wan2.2-ti2v-5b on NVIDIA L40S
+Couldn't connect to the Hub: Cannot reach https://huggingface.co/api/models/Efficient-Large-Model/Sana_1600M_1024px_diffusers/revision/ac0da2ff55fbe434795be0dce883042e4d49e2fc: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable..
+Will try to load from local cache.
+Loading pipeline components...:   0%|          | 0/5 [00:00<?, ?it/s]
+Loading weights:   0%|          | 0/288 [00:00<?, ?it/s][A
+Loading weights:   0%|          | 1/288 [00:05<27:58,  5.85s/it][A
+Loading weights:  65%|██████▍   | 186/288 [00:05<00:02, 44.24it/s][ALoading weights: 100%|██████████| 288/288 [00:08<00:00, 34.76it/s]
+Loading pipeline components...:  20%|██        | 1/5 [00:08<00:34,  8.63s/it]Loading pipeline components...:  40%|████      | 2/5 [00:09<00:12,  4.21s/it]Loading pipeline components...:  60%|██████    | 3/5 [00:15<00:09,  4.87s/it]Loading pipeline components...:  80%|████████  | 4/5 [00:16<00:03,  3.19s/it]Loading pipeline components...: 100%|██████████| 5/5 [00:16<00:00,  2.08s/it]Loading pipeline components...: 100%|██████████| 5/5 [00:16<00:00,  3.23s/it]
+There are modules in AutoencoderDC that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+illustration model loaded in 62.406 s
+illustration o01 5.365 s
+illustration o02 1.331 s
+illustration o03 1.305 s
+illustration o04 1.327 s
+illustration o05 1.3 s
+illustration o06 1.296 s
+illustration o07 1.313 s
+illustration o08 1.307 s
+illustration o09 1.311 s
+illustration o10 1.31 s
+done: /home/couma/scratch/mediafactory/runs/chui-20261129 (metrics: /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json)
+2026-11-29 16:08:03 [pipeline] stage illustration: done
+2026-11-29 16:08:03 [pipeline] stage first_frame: starting
+2026-11-29 16:08:03 [pipeline] stage first_frame: running, its output is kept in /home/couma/scratch/mediafactory/logs/stage_first_frame.log
+2026-11-29 16:08:03 [pipeline] first_frame: cropping every illustration to the clip shape
+records: 10 from /home/couma/personalized-media-factory-workspace/data/origins.csv
+out: /home/couma/scratch/mediafactory/runs/chui-20261129
+profile: wan2.2-ti2v-5b on NVIDIA L40S
+first frame: 0.175 s median
+done: /home/couma/scratch/mediafactory/runs/chui-20261129 (metrics: /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json)
+2026-11-29 16:08:08 [pipeline] stage first_frame: done
+2026-11-29 16:08:08 [pipeline] stage clip: starting
+2026-11-29 16:08:08 [pipeline] stage clip: running, its output is kept in /home/couma/scratch/mediafactory/logs/stage_clip.log
+2026-11-29 16:08:08 [pipeline] clip: animating every first frame with Wan2.2-TI2V-5B
+records: 10 from /home/couma/personalized-media-factory-workspace/data/origins.csv
+out: /home/couma/scratch/mediafactory/runs/chui-20261129
+profile: wan2.2-ti2v-5b on NVIDIA L40S
+/home/couma/scratch/mediafactory/conda_local/envs/mediagen/lib/python3.12/site-packages/huggingface_hub/utils/_validators.py:206: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+  warnings.warn(
+The config attributes {'clip_output': False} were passed to AutoencoderKLWan, but are not expected and will be ignored. Please verify your config.json configuration file.
+Couldn't connect to the Hub: Cannot reach https://huggingface.co/api/models/Wan-AI/Wan2.2-TI2V-5B-Diffusers/revision/b8fff7315c768468a5333511427288870b2e9635: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable..
+Will try to load from local cache.
+Loading pipeline components...:   0%|          | 0/5 [00:00<?, ?it/s]
+Loading weights:   0%|          | 0/242 [00:00<?, ?it/s][A
+Loading weights:  15%|█▍        | 36/242 [00:00<00:00, 343.58it/s][A
+Loading weights:  37%|███▋      | 90/242 [00:00<00:00, 363.39it/s][A
+Loading weights:  60%|██████    | 146/242 [00:00<00:00, 430.90it/s][A
+Loading weights:  86%|████████▌ | 207/242 [00:00<00:00, 492.51it/s][ALoading weights: 100%|██████████| 242/242 [00:00<00:00, 504.90it/s]
+Loading pipeline components...:  20%|██        | 1/5 [00:00<00:02,  1.55it/s]Loading pipeline components...:  80%|████████  | 4/5 [00:02<00:00,  2.01it/s]
+Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s][A
+Loading checkpoint shards:  20%|██        | 1/5 [00:23<01:35, 23.76s/it][A
+Loading checkpoint shards:  40%|████      | 2/5 [00:46<01:09, 23.27s/it][A
+Loading checkpoint shards:  60%|██████    | 3/5 [01:07<00:44, 22.12s/it][A
+Loading checkpoint shards:  80%|████████  | 4/5 [01:30<00:22, 22.40s/it][A
+Loading checkpoint shards: 100%|██████████| 5/5 [01:31<00:00, 14.89s/it][ALoading checkpoint shards: 100%|██████████| 5/5 [01:31<00:00, 18.37s/it]
+Loading pipeline components...: 100%|██████████| 5/5 [01:33<00:00, 25.97s/it]Loading pipeline components...: 100%|██████████| 5/5 [01:33<00:00, 18.80s/it]
+clip model loaded in 147.566 s
+clip o01 188.195 s
+clip o02 186.633 s
+clip o03 186.443 s
+clip o04 186.531 s
+clip o05 186.427 s
+clip o06 186.183 s
+clip o07 186.121 s
+clip o08 186.149 s
+clip o09 186.004 s
+clip o10 186.08 s
+done: /home/couma/scratch/mediafactory/runs/chui-20261129 (metrics: /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json)
+2026-11-29 16:41:47 [pipeline] stage clip: done
+2026-11-29 16:41:47 [pipeline] completed: illustration first_frame clip
+2026-11-29 16:41:47 [pipeline] artefacts:
+2026-11-29 16:41:47 [pipeline]   present  /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json
+2026-11-29 16:41:47 [pipeline]   present  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/illustration.json
+2026-11-29 16:41:47 [pipeline]   present  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/first_frame.json
+2026-11-29 16:41:47 [pipeline]   present  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/clip.json
+2026-11-29 16:41:47 [pipeline] queue time: not reported, the cluster did not give a usable submit time
+2026-11-29 16:41:47 [pipeline] the metrics are at /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json
+2026-11-29 16:41:47 [pipeline] turn them into the cost table with:
+2026-11-29 16:41:47 [pipeline]   scripts/analyze.sh --metrics /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json
+2026-11-29 16:41:47 [pipeline] job finished

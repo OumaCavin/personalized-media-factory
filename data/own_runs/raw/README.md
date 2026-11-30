@@ -1,12 +1,23 @@
 # Raw run artefacts
 
-The files here are the ones a run wrote, byte for byte, with nothing added to
-them and nothing taken away. They are kept next to the analysis inputs so that
-a reader can check an input against the artefact it came from.
+The files here are the ones the run wrote, byte for byte, with nothing added
+to them and nothing taken away. They are kept next to the analysis inputs so
+that a reader can check an input against the artefact it came from, and so
+that the account of the run can be checked against the run itself.
 
-| File | Run |
-| --- | --- |
-| `chui-20261129.metrics.json` | KENET CHUI cluster, 2026-11-29, job 63500, node hpc-icolo-11, ten origins |
+| File | Run | What it shows |
+| --- | --- | --- |
+| `chui-20261129.metrics.json` | job 63500 | The metrics file the job wrote. The analysis input is `../chui_l40s_2026-11-29.json` |
+| `job_63500.out` | job 63500 | The job log of the run that did the work: the node, the startup of 105 s and the three stages |
+| `job_63564.out` | job 63564 | The later job that found every stage on disk and skipped all of them. Its startup of 93 s is what overwrote the startup in the metrics file |
+| `job_63542.out`, `job_63542.err` | job 63542 | The node whose driver cannot see its card, and the resubmission that left it out |
+| `job_63429.out`, `job_63429.err` | job 63429 | The same broken node, detected two hours earlier |
+| `job_63404.out`, `job_63404.err` | job 63404 | The broken node again, before the check existed, ending after a CUDA initialisation error |
+| `job_63400.out`, `job_63400.err` | job 63400 | The job whose repository path came out empty, so the records were looked for at `/data/origins.csv` |
+| `stage_illustration_job_63400.log` | job 63400 | The stage that died on the missing records file |
+| `stage_illustration_job_63404.log` | job 63404 | The stage that died on the node with no usable card |
+| `stage_first_frame_job_63564.log`, `stage_clip_job_63564.log` | job 63564 | The stages that were skipped because their outputs were already on disk |
 
-The analysis input is `../chui_l40s_2026-11-29.json`. The differences between
-the two are described in `../README.md`.
+The logs are the Slurm output files of the jobs. They contain the paths of the
+cluster the run was made on and nothing else that is private: no token, no
+key and no credential is written to any of them.

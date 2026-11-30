@@ -1,0 +1,7 @@
+2026-11-29 15:59:54 [pipeline] ERROR: the driver on this node reports no usable GPU: No devices were found 
+2026-11-29 15:59:54 [pipeline] ERROR: node: hpc-icolo-09
+2026-11-29 15:59:54 [pipeline] ERROR: CUDA_VISIBLE_DEVICES: 0
+2026-11-29 15:59:54 [pipeline] ERROR: Slurm allocation: none
+2026-11-29 15:59:54 [pipeline] ERROR: device nodes: /dev/nvidia0 /dev/nvidia1 /dev/nvidiactl /dev/nvidia-uvm /dev/nvidia-uvm-tools  /dev/nvidia-caps: nvidia-cap1 nvidia-cap2 
+2026-11-29 15:59:54 [pipeline] ERROR: The card or the driver of that node is not healthy, and every stage
+2026-11-29 15:59:54 [pipeline] ERROR: needs a working GPU, so there is nothing this job can do here.

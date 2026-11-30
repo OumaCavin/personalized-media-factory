@@ -1,0 +1,51 @@
+2026-11-29 10:50:18 [pipeline] job 63404 on node hpc-icolo-09, partition gpulong
+2026-11-29 10:50:18 [pipeline] stages requested: illustration,first_frame,clip
+2026-11-29 10:50:18 [pipeline] repository: /home/couma/personalized-media-factory-workspace
+2026-11-29 10:50:18 [pipeline] scratch root: /home/couma/scratch/mediafactory
+2026-11-29 10:50:18 [pipeline] run directory: /home/couma/scratch/mediafactory/runs/chui-20261129
+2026-11-29 10:50:18 [pipeline] partition gpulong allows 4-00:01:00; this job was given 08:00:00
+2026-11-29 10:50:18 [pipeline] sourced /home/couma/scratch/mediafactory/chui_env.sh
+2026-11-29 10:50:18 [pipeline] environment: /home/couma/scratch/mediafactory/conda_local/envs/mediagen
+2026-11-29 10:50:18 [pipeline] python: /home/couma/scratch/mediafactory/conda_local/envs/mediagen/bin/python Python 3.12.16
+2026-11-29 10:50:20 [pipeline] GPU: No devices were found 
+2026-11-29 10:50:20 [pipeline] the resources of partition gpulong could not be read; the GPU check above is the answer
+2026-11-29 10:50:20 [pipeline] free space:
+    home     warewulf:/home                 128G used of     238G,     100G free (57%)
+    scratch  172.16.0.14@tcp:/lustrefs       16T used of      19T,     3.2T free (84%)
+2026-11-29 10:50:44 [pipeline] torch 2.7.1+cu126
+2026-11-29 10:51:50 [pipeline] diffusers 0.39.0
+2026-11-29 10:52:01 [pipeline] transformers 5.13.1
+the weights are in the cache
+2026-11-29 10:52:03 [pipeline] startup: 106 s since the job was started
+2026-11-29 10:52:03 [pipeline] stage illustration: starting
+2026-11-29 10:52:03 [pipeline] stage illustration: running, its output is kept in /home/couma/scratch/mediafactory/logs/stage_illustration.log
+2026-11-29 10:52:03 [pipeline] illustration: drawing one illustration per origin with Sana
+records: 10 from /home/couma/personalized-media-factory-workspace/data/origins.csv
+out: /home/couma/scratch/mediafactory/runs/chui-20261129
+profile: wan2.2-ti2v-5b on NVIDIA L40S
+/home/couma/scratch/mediafactory/conda_local/envs/mediagen/lib/python3.12/site-packages/torch/cuda/__init__.py:174: UserWarning: CUDA initialization: CUDA unknown error - this may be due to an incorrectly set up environment, e.g. changing env variable CUDA_VISIBLE_DEVICES after program start. Setting the available devices to be zero. (Triggered internally at /pytorch/c10/cuda/CUDAFunctions.cpp:109.)
+  return torch._C._cuda_getDeviceCount() > 0
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 603, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 583, in main
+    run(
+  File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 366, in run
+    _run_illustration_stage(records, out, document)
+  File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 403, in _run_illustration_stage
+    pipe = load_sana_pipeline()
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 89, in load_sana_pipeline
+    raise RuntimeError("CUDA is not available; this worker needs a GPU runtime")
+RuntimeError: CUDA is not available; this worker needs a GPU runtime
+2026-11-29 10:52:36 [pipeline] stage illustration: FAILED
+2026-11-29 10:52:36 [pipeline] completed:
+2026-11-29 10:52:36 [pipeline] artefacts:
+2026-11-29 10:52:36 [pipeline]   present  /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json
+2026-11-29 10:52:36 [pipeline]   missing  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/illustration.json
+2026-11-29 10:52:36 [pipeline]   missing  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/first_frame.json
+2026-11-29 10:52:36 [pipeline]   missing  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/clip.json
+2026-11-29 10:52:36 [pipeline] queue time: not reported, the cluster did not give a usable submit time

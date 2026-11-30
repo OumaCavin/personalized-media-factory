@@ -1,0 +1,57 @@
+2026-11-29 16:41:53 [pipeline] job 63564 on node hpc-icolo-11, partition gpulong
+2026-11-29 16:41:53 [pipeline] stages requested: illustration,first_frame,clip
+2026-11-29 16:41:53 [pipeline] repository: /home/couma/personalized-media-factory-workspace
+2026-11-29 16:41:53 [pipeline] scratch root: /home/couma/scratch/mediafactory
+2026-11-29 16:41:53 [pipeline] run directory: /home/couma/scratch/mediafactory/runs/chui-20261129
+2026-11-29 16:41:53 [pipeline] partition gpulong allows 4-00:01:00; this job was given 08:00:00
+2026-11-29 16:41:53 [pipeline] sourced /home/couma/scratch/mediafactory/chui_env.sh
+2026-11-29 16:41:53 [pipeline] environment: /home/couma/scratch/mediafactory/conda_local/envs/mediagen
+2026-11-29 16:41:53 [pipeline] python: /home/couma/scratch/mediafactory/conda_local/envs/mediagen/bin/python Python 3.12.16
+2026-11-29 16:41:54 [pipeline] GPU: NVIDIA L40S, 46068 MiB 
+2026-11-29 16:41:54 [pipeline] the resources of partition gpulong could not be read; the GPU check above is the answer
+2026-11-29 16:41:54 [pipeline] free space:
+    home     warewulf:/home                 129G used of     238G,      99G free (57%)
+    scratch  172.16.0.14@tcp:/lustrefs       16T used of      19T,     3.0T free (84%)
+2026-11-29 16:42:10 [pipeline] torch 2.7.1+cu126
+2026-11-29 16:43:11 [pipeline] diffusers 0.39.0
+2026-11-29 16:43:23 [pipeline] transformers 5.13.1
+the weights are in the cache
+2026-11-29 16:43:24 [pipeline] startup: 93 s since the job was started
+2026-11-29 16:43:24 [pipeline] stage illustration: starting
+2026-11-29 16:43:24 [pipeline] stage illustration: running, its output is kept in /home/couma/scratch/mediafactory/logs/stage_illustration.log
+2026-11-29 16:43:24 [pipeline] illustration: drawing one illustration per origin with Sana
+records: 10 from /home/couma/personalized-media-factory-workspace/data/origins.csv
+out: /home/couma/scratch/mediafactory/runs/chui-20261129
+profile: wan2.2-ti2v-5b on NVIDIA L40S
+illustration: already on disk, skipping
+done: /home/couma/scratch/mediafactory/runs/chui-20261129 (metrics: /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json)
+2026-11-29 16:43:29 [pipeline] stage illustration: done
+2026-11-29 16:43:29 [pipeline] stage first_frame: starting
+2026-11-29 16:43:29 [pipeline] stage first_frame: running, its output is kept in /home/couma/scratch/mediafactory/logs/stage_first_frame.log
+2026-11-29 16:43:29 [pipeline] first_frame: cropping every illustration to the clip shape
+records: 10 from /home/couma/personalized-media-factory-workspace/data/origins.csv
+out: /home/couma/scratch/mediafactory/runs/chui-20261129
+profile: wan2.2-ti2v-5b on NVIDIA L40S
+first_frame: already on disk, skipping
+done: /home/couma/scratch/mediafactory/runs/chui-20261129 (metrics: /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json)
+2026-11-29 16:43:33 [pipeline] stage first_frame: done
+2026-11-29 16:43:33 [pipeline] stage clip: starting
+2026-11-29 16:43:33 [pipeline] stage clip: running, its output is kept in /home/couma/scratch/mediafactory/logs/stage_clip.log
+2026-11-29 16:43:33 [pipeline] clip: animating every first frame with Wan2.2-TI2V-5B
+records: 10 from /home/couma/personalized-media-factory-workspace/data/origins.csv
+out: /home/couma/scratch/mediafactory/runs/chui-20261129
+profile: wan2.2-ti2v-5b on NVIDIA L40S
+clip: already on disk, skipping
+done: /home/couma/scratch/mediafactory/runs/chui-20261129 (metrics: /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json)
+2026-11-29 16:43:36 [pipeline] stage clip: done
+2026-11-29 16:43:36 [pipeline] completed: illustration first_frame clip
+2026-11-29 16:43:36 [pipeline] artefacts:
+2026-11-29 16:43:36 [pipeline]   present  /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json
+2026-11-29 16:43:36 [pipeline]   present  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/illustration.json
+2026-11-29 16:43:36 [pipeline]   present  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/first_frame.json
+2026-11-29 16:43:36 [pipeline]   present  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/clip.json
+2026-11-29 16:43:37 [pipeline] queue time: not reported, the cluster did not give a usable submit time
+2026-11-29 16:43:37 [pipeline] the metrics are at /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json
+2026-11-29 16:43:37 [pipeline] turn them into the cost table with:
+2026-11-29 16:43:37 [pipeline]   scripts/analyze.sh --metrics /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json
+2026-11-29 16:43:37 [pipeline] job finished

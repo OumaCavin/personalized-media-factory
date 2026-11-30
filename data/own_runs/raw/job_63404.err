@@ -1,0 +1,29 @@
+/home/couma/scratch/mediafactory/conda_local/envs/mediagen/lib/python3.12/site-packages/torch/cuda/__init__.py:174: UserWarning: CUDA initialization: CUDA unknown error - this may be due to an incorrectly set up environment, e.g. changing env variable CUDA_VISIBLE_DEVICES after program start. Setting the available devices to be zero. (Triggered internally at /pytorch/c10/cuda/CUDAFunctions.cpp:109.)
+  return torch._C._cuda_getDeviceCount() > 0
+2026-11-29 10:52:36 [pipeline] ERROR: stage illustration exited with status 1
+2026-11-29 10:52:36 [pipeline] ERROR: the last lines of /home/couma/scratch/mediafactory/logs/stage_illustration.log:
+2026-11-29 10:52:36 [pipeline] ERROR:   2026-11-29 10:52:03 [pipeline] illustration: drawing one illustration per origin with Sana
+2026-11-29 10:52:36 [pipeline] ERROR:   records: 10 from /home/couma/personalized-media-factory-workspace/data/origins.csv
+2026-11-29 10:52:36 [pipeline] ERROR:   out: /home/couma/scratch/mediafactory/runs/chui-20261129
+2026-11-29 10:52:36 [pipeline] ERROR:   profile: wan2.2-ti2v-5b on NVIDIA L40S
+2026-11-29 10:52:36 [pipeline] ERROR:   /home/couma/scratch/mediafactory/conda_local/envs/mediagen/lib/python3.12/site-packages/torch/cuda/__init__.py:174: UserWarning: CUDA initialization: CUDA unknown error - this may be due to an incorrectly set up environment, e.g. changing env variable CUDA_VISIBLE_DEVICES after program start. Setting the available devices to be zero. (Triggered internally at /pytorch/c10/cuda/CUDAFunctions.cpp:109.)
+2026-11-29 10:52:36 [pipeline] ERROR:     return torch._C._cuda_getDeviceCount() > 0
+2026-11-29 10:52:36 [pipeline] ERROR:   Traceback (most recent call last):
+2026-11-29 10:52:36 [pipeline] ERROR:     File "<frozen runpy>", line 198, in _run_module_as_main
+2026-11-29 10:52:36 [pipeline] ERROR:     File "<frozen runpy>", line 88, in _run_code
+2026-11-29 10:52:36 [pipeline] ERROR:     File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 603, in <module>
+2026-11-29 10:52:36 [pipeline] ERROR:       raise SystemExit(main())
+2026-11-29 10:52:36 [pipeline] ERROR:                        ^^^^^^
+2026-11-29 10:52:36 [pipeline] ERROR:     File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 583, in main
+2026-11-29 10:52:36 [pipeline] ERROR:       run(
+2026-11-29 10:52:36 [pipeline] ERROR:     File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 366, in run
+2026-11-29 10:52:36 [pipeline] ERROR:       _run_illustration_stage(records, out, document)
+2026-11-29 10:52:36 [pipeline] ERROR:     File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 403, in _run_illustration_stage
+2026-11-29 10:52:36 [pipeline] ERROR:       pipe = load_sana_pipeline()
+2026-11-29 10:52:36 [pipeline] ERROR:              ^^^^^^^^^^^^^^^^^^^^
+2026-11-29 10:52:36 [pipeline] ERROR:     File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 89, in load_sana_pipeline
+2026-11-29 10:52:36 [pipeline] ERROR:       raise RuntimeError("CUDA is not available; this worker needs a GPU runtime")
+2026-11-29 10:52:36 [pipeline] ERROR:   RuntimeError: CUDA is not available; this worker needs a GPU runtime
+2026-11-29 10:52:36 [pipeline] ERROR: stopping after the failure of: illustration
+2026-11-29 10:52:36 [pipeline] ERROR: failed: illustration
+2026-11-29 10:52:36 [pipeline] ERROR: the run did not produce a complete deliverable

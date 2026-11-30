@@ -1,0 +1,10 @@
+2026-11-29 11:18:17 [pipeline] job 63429 on node hpc-icolo-09, partition gpulong
+2026-11-29 11:18:17 [pipeline] stages requested: illustration,first_frame,clip
+2026-11-29 11:18:17 [pipeline] repository: /home/couma/personalized-media-factory-workspace
+2026-11-29 11:18:17 [pipeline] scratch root: /home/couma/scratch/mediafactory
+2026-11-29 11:18:17 [pipeline] run directory: /home/couma/scratch/mediafactory/runs/chui-20261129
+2026-11-29 11:18:17 [pipeline] partition gpulong allows 4-00:01:00; this job was given 08:00:00
+2026-11-29 11:18:17 [pipeline] sourced /home/couma/scratch/mediafactory/chui_env.sh
+2026-11-29 11:18:17 [pipeline] environment: /home/couma/scratch/mediafactory/conda_local/envs/mediagen
+2026-11-29 11:18:17 [pipeline] python: /home/couma/scratch/mediafactory/conda_local/envs/mediagen/bin/python Python 3.12.16
+2026-11-29 11:18:19 [pipeline] GPU: No devices were found 

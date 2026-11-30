@@ -1,0 +1,51 @@
+2026-11-29 10:26:45 [pipeline] job 63400 on node hpc-icolo-06, partition gpulong
+2026-11-29 10:26:45 [pipeline] stages requested: illustration,first_frame,clip
+2026-11-29 10:26:45 [pipeline] repository: 
+2026-11-29 10:26:45 [pipeline] scratch root: /home/couma/scratch/mediafactory
+2026-11-29 10:26:45 [pipeline] run directory: /home/couma/scratch/mediafactory/runs/chui-20261129
+2026-11-29 10:26:45 [pipeline] partition gpulong allows 4-00:01:00; this job was given 08:00:00
+2026-11-29 10:26:45 [pipeline] sourced /home/couma/scratch/mediafactory/chui_env.sh
+2026-11-29 10:26:45 [pipeline] environment: /home/couma/scratch/mediafactory/conda_local/envs/mediagen
+2026-11-29 10:26:45 [pipeline] python: /home/couma/scratch/mediafactory/conda_local/envs/mediagen/bin/python Python 3.12.16
+2026-11-29 10:26:45 [pipeline] GPU: NVIDIA L40S, 46068 MiB NVIDIA L40S, 46068 MiB 
+2026-11-29 10:26:45 [pipeline] the resources of partition gpulong could not be read; the GPU check above is the answer
+2026-11-29 10:26:45 [pipeline] free space:
+    home     warewulf:/home                 128G used of     238G,     100G free (57%)
+    scratch  172.16.0.14@tcp:/lustrefs       16T used of      19T,     3.2T free (84%)
+2026-11-29 10:27:01 [pipeline] torch 2.7.1+cu126
+2026-11-29 10:27:56 [pipeline] diffusers 0.39.0
+2026-11-29 10:28:07 [pipeline] transformers 5.13.1
+2026-11-29 10:28:07 [pipeline] WARNING: the model cache check could not be answered (exit status 2),
+2026-11-29 10:28:07 [pipeline] WARNING: so the cache was not confirmed. The stages load the weights from
+2026-11-29 10:28:08 [pipeline] WARNING: /home/couma/scratch/mediafactory/cache/huggingface/hub and name the file
+2026-11-29 10:28:08 [pipeline] WARNING: that is missing if they are not there.
+2026-11-29 10:28:08 [pipeline] startup: 83 s since the job was started
+2026-11-29 10:28:08 [pipeline] stage illustration: starting
+2026-11-29 10:28:08 [pipeline] stage illustration: running, its output is kept in /home/couma/scratch/mediafactory/logs/stage_illustration.log
+2026-11-29 10:28:08 [pipeline] illustration: drawing one illustration per origin with Sana
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 603, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 583, in main
+    run(
+  File "/home/couma/personalized-media-factory-workspace/src/mediagen/worker.py", line 263, in run
+    records = load_records(records_path)[:limit]
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/couma/personalized-media-factory-workspace/src/mediagen/records.py", line 100, in load_records
+    with Path(path).open(newline="", encoding="utf-8") as handle:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/couma/scratch/mediafactory/conda_local/envs/mediagen/lib/python3.12/pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/data/origins.csv'
+2026-11-29 10:28:08 [pipeline] stage illustration: FAILED
+2026-11-29 10:28:08 [pipeline] completed:
+2026-11-29 10:28:08 [pipeline] artefacts:
+2026-11-29 10:28:08 [pipeline]   missing  /home/couma/scratch/mediafactory/runs/chui-20261129/metrics.json
+2026-11-29 10:28:08 [pipeline]   missing  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/illustration.json
+2026-11-29 10:28:08 [pipeline]   missing  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/first_frame.json
+2026-11-29 10:28:08 [pipeline]   missing  /home/couma/scratch/mediafactory/runs/chui-20261129/steps/clip.json
+2026-11-29 10:28:08 [pipeline] queue time: 1795935179 s (waiting for a node, not using one)
