@@ -8,6 +8,8 @@ authors' published measurements.
 | --- | --- | --- |
 | `chui_l40s_2026-11-29.json` | KENET CHUI cluster, 2026-11-29, job 63500, node hpc-icolo-11, partition gpulong, one NVIDIA L40S, ten origins | `own-run` |
 | `raw/chui-20261129.metrics.json` | The same run, the file the job wrote, byte for byte | `own-run` |
+| `raw/job_*.out`, `raw/job_*.err`, `raw/stage_*.log` | The Slurm logs of the jobs of that run, including the ones that failed | `own-run` |
+| `assets/contact-sheet.png`, `assets/o01/` | The assets the run produced: the ten frames that were animated, and one complete origin | `own-run` |
 
 ## What the run measured
 
@@ -66,6 +68,13 @@ The run wrote ten clips, `cards/o01/clip.mp4` to `cards/o10/clip.mp4`, with the
 illustration and the first frame next to each of them. The metrics file lists
 every one of them with its byte count and its sha256, and the ten files match
 those hashes.
+
+The contact sheet in `assets/` shows the ten frames that were animated, and
+`assets/o01/` holds one complete origin: the illustration, the frame that was
+fed to the clip model and the animation itself. One of the ten origins came
+out with black bars down both sides, because Sana composed it in portrait
+inside the square canvas and the crop kept the padding. `assets/README.md`
+explains that, and what a later run would do differently.
 
 The provenance sidecar file is written by `mediagen` and lives next to the
 metrics file.

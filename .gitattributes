@@ -1,0 +1,4 @@
+# The assets of the run are binary files. Mark them as such, so that a
+# checkout on a platform with different line endings cannot rewrite them.
+*.png binary
+*.mp4 binary
