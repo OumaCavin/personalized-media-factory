@@ -267,6 +267,61 @@ def test_the_committed_answers_are_what_the_engine_generates():
     assert committed == header + result.stdout
 
 
+def test_no_credential_is_committed():
+    """A token in a public repository is a credential in the open.
+
+    The environment lock of the run recorded the editable install of this
+    project, and that install carried the remote URL of the clone, which held
+    a GitHub token. The copy in the repository has it redacted, and this test
+    keeps it that way.
+    """
+    import re
+    import subprocess
+
+    patterns = (
+        r"gh[pousr]_[A-Za-z0-9]{20,}",
+        r"github_pat_[A-Za-z0-9_]{20,}",
+        r"hf_[A-Za-z0-9]{20,}",
+        # a URL with a password in it. The redaction placeholder starts with a
+        # bracket, so it is not one.
+        r"://[^/\s:<]+:[^/\s@<]{8,}@",
+    )
+    tracked = subprocess.run(
+        ["git", "ls-files"],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        check=True,
+    ).stdout.split()
+    for relative in tracked:
+        path = REPO_ROOT / relative
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for pattern in patterns:
+            match = re.search(pattern, text)
+            assert match is None, (
+                f"{relative} holds something that looks like a credential"
+            )
+
+
+def test_the_environment_lock_is_the_one_the_run_used():
+    """The lock names the versions the run actually ran on."""
+    lock = (REPO_ROOT / "data" / "own_runs" / "pip-freeze-2026-11-29.txt").read_text(
+        encoding="utf-8"
+    )
+    for package in (
+        "torch==2.7.1+cu126",
+        "diffusers==0.39.0",
+        "transformers==5.13.1",
+        "accelerate==1.14.0",
+        "huggingface_hub==1.33.0",
+    ):
+        assert package in lock, package
+    assert "<redacted>" in lock
+
+
 def test_homework_answers_the_modality_question():
     assert "Which modality" in HOMEWORK.read_text(encoding="utf-8")
 
