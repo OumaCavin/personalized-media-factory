@@ -678,17 +678,51 @@ done
 # answers a submit time of zero, and the difference between that and the
 # start time is the epoch itself, which reads as a wait of fifty-seven
 # years. A number that cannot be right is not reported at all.
+#
+# The wait is still worth having, so the submit time is looked for in two
+# places. The job's own metadata is the first. The accounting database is the
+# second: it keeps the real submit time even when the metadata does not, and
+# the run of 29 November 2026 waited four hours and thirty-nine minutes for
+# its node, which nobody knew at the time.
+submit_time() {
+  local submitted=""
+
+  if command -v scontrol >/dev/null 2>&1; then
+    submitted="$(scontrol show job "${SLURM_JOB_ID}" 2>/dev/null \
+      | sed -n 's/.*SubmitTime=\([0-9]*\).*/\1/p' | head -n 1)"
+  fi
+
+  if [ -z "${submitted}" ] || [ "${submitted}" -le 0 ]; then
+    submitted="$(submit_time_from_accounting)"
+  fi
+
+  [ -n "${submitted}" ] || return 1
+  printf '%s\n' "${submitted}"
+}
+
+submit_time_from_accounting() {
+  command -v sacct >/dev/null 2>&1 || return 1
+
+  local stamp
+  stamp="$(sacct -j "${SLURM_JOB_ID}" --noheader --format=Submit 2>/dev/null \
+    | head -n 1 | tr -d '[:space:]')"
+  [ -n "${stamp}" ] || return 1
+  case "${stamp}" in
+    *Unknown*|*N/A*) return 1 ;;
+  esac
+
+  date -d "${stamp}" +%s 2>/dev/null || return 1
+}
+
 queue_seconds() {
   local submitted=""
   local start="${SLURM_JOB_START_TIME:-}"
   local queue=0
 
   [ -n "${SLURM_JOB_ID:-}" ] || return 1
-  command -v scontrol >/dev/null 2>&1 || return 1
   [ -n "${start}" ] || return 1
 
-  submitted="$(scontrol show job "${SLURM_JOB_ID}" 2>/dev/null \
-    | sed -n 's/.*SubmitTime=\([0-9]*\).*/\1/p' | head -n 1)"
+  submitted="$(submit_time || true)"
   [ -n "${submitted}" ] || return 1
 
   queue=$(( start - submitted ))
@@ -702,7 +736,7 @@ QUEUE_S="$(queue_seconds || true)"
 if [ -n "${QUEUE_S}" ]; then
   log "queue time: ${QUEUE_S} s (waiting for a node, not using one)"
 else
-  log "queue time: not reported, the cluster did not give a usable submit time"
+  log "queue time: not reported, neither the job metadata nor the accounting database gave a usable submit time"
 fi
 
 if [ -n "${FAILED_STAGES}" ]; then

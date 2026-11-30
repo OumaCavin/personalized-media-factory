@@ -22,6 +22,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -306,8 +307,17 @@ def test_the_job_no_longer_derives_the_repository_from_its_own_path():
     assert "SCRIPT_PATH%/scripts/run_pipeline_chui.sh" not in job
 
 
-def _run_queue_seconds(tmp_path: Path, submit_time: str, start_time: str) -> str:
-    """Run the queue time calculation against a fake scontrol."""
+def _run_queue_seconds(
+    tmp_path: Path,
+    submit_time: str,
+    start_time: str,
+    sacct_submit: str = "",
+) -> str:
+    """Run the queue time calculation against a fake scontrol.
+
+    The fake sacct, when one is asked for, answers with the stamp the
+    accounting database of this cluster keeps.
+    """
     script = tmp_path / "scontrol"
     script.write_text(
         "#!/usr/bin/env bash\n"
@@ -316,15 +326,25 @@ def _run_queue_seconds(tmp_path: Path, submit_time: str, start_time: str) -> str
     )
     script.chmod(0o755)
 
+    if sacct_submit:
+        accounting = tmp_path / "sacct"
+        accounting.write_text(
+            "#!/usr/bin/env bash\n"
+            f"echo '{sacct_submit}'\n",
+            encoding="utf-8",
+        )
+        accounting.chmod(0o755)
+
     functions = _extract_functions(
         JOB_SCRIPT.read_text(encoding="utf-8"),
-        ("queue_seconds",),
+        ("queue_seconds", "submit_time", "submit_time_from_accounting"),
     )
     runner = (
         "set -uo pipefail\n"
         f'export PATH="{tmp_path}:$PATH"\n'
         'export SLURM_JOB_ID="63400"\n'
         f'export SLURM_JOB_START_TIME="{start_time}"\n'
+        "export TZ=UTC\n"
         + functions
         + "\nqueue_seconds || echo \"NOT REPORTED\"\n"
     )
@@ -340,6 +360,34 @@ def test_the_queue_time_is_reported_when_it_is_a_real_number(tmp_path):
     """A wait of ninety seconds is worth reporting."""
     out = _run_queue_seconds(tmp_path, submit_time="1795935000", start_time="1795935090")
     assert out == "90"
+
+
+def test_the_queue_time_is_taken_from_the_accounting_when_the_metadata_has_none(
+    tmp_path,
+):
+    """This cluster answers a submit time of zero, and sacct keeps the real one.
+
+    The run of 29 November 2026 waited four hours and thirty-nine minutes for
+    its node, and the job could not report it because the metadata it reads
+    says the job was submitted at the epoch. The accounting database has the
+    submit time, so the wait is now reported instead of being lost.
+    """
+    submitted = "2026-11-29T11:25:10"
+    started = "2026-11-29T16:04:52"
+    expected = int(
+        (
+            datetime.fromisoformat(started) - datetime.fromisoformat(submitted)
+        ).total_seconds()
+    )
+    start_epoch = int(datetime.fromisoformat(started).timestamp())
+    out = _run_queue_seconds(
+        tmp_path,
+        submit_time="0",
+        start_time=str(start_epoch),
+        sacct_submit=submitted,
+    )
+    assert out == str(expected)
+    assert out == "16782"
 
 
 def test_the_queue_time_is_not_reported_when_the_cluster_answers_zero(tmp_path):
