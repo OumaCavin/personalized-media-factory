@@ -8,6 +8,7 @@ that the account of the run can be checked against the run itself.
 | File | Run | What it shows |
 | --- | --- | --- |
 | `chui-20261129.metrics.json` | job 63500 | The metrics file the job wrote. The analysis input is `../chui_l40s_2026-11-29.json` |
+| `sacct_63500.txt` | job 63500 | What the cluster's accounting kept: the submit time the job's own metadata could not give, the allocation, the peak memory and the CPU time |
 | `job_63500.out` | job 63500 | The job log of the run that did the work: the node, the startup of 105 s and the three stages |
 | `job_63564.out` | job 63564 | The later job that found every stage on disk and skipped all of them. Its startup of 93 s is what overwrote the startup in the metrics file |
 | `job_63542.out`, `job_63542.err` | job 63542 | The node whose driver cannot see its card, and the resubmission that left it out |

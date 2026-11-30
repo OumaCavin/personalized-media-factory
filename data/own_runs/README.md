@@ -10,6 +10,7 @@ authors' published measurements.
 | `raw/chui-20261129.metrics.json` | The same run, the file the job wrote, byte for byte | `own-run` |
 | `raw/job_*.out`, `raw/job_*.err`, `raw/stage_*.log` | The Slurm logs of the jobs of that run, including the ones that failed | `own-run` |
 | `assets/contact-sheet.png`, `assets/o01/` | The assets the run produced: the ten frames that were animated, and one complete origin | `own-run` |
+| `pip-freeze-2026-11-29.txt` | The dependency lock of the conda environment the run used, with one credential redacted | `own-run` |
 
 ## What the run measured
 
@@ -61,6 +62,39 @@ job 63564, which skipped everything. `runtime_s` is 2147.77 s, which is the
 worker time accumulated over all of them. The wall clock of the job that
 actually did the work, job 63500, was 2215 s from the job starting to the last
 clip being written, and that is the number the cost of the run uses.
+
+## What the cluster recorded about the job
+
+The job could not report its own queue time, because this cluster answers a
+submit time of zero. The accounting database keeps it, and `sacct` for job
+63500 is in `raw/sacct_63500.txt`:
+
+| Quantity | Value |
+| --- | ---: |
+| Submitted | 2026-11-29 11:25:10 |
+| Started | 2026-11-29 16:04:52 |
+| Ended | 2026-11-29 16:41:48 |
+| Wait for a node | **16782 s**, 4 h 39 min 42 s |
+| Elapsed | 2216 s, 0.6156 node hours |
+| Allocation | 16 CPUs, 1 NVIDIA L40S, 64 GB of memory, 1 node |
+| Peak resident memory | 49846496 K, 47.54 GiB, 74% of the allocation |
+| CPU time | 2274 s of the 35456 CPU seconds the allocation held, 6.4% |
+| State | COMPLETED |
+
+The wait is not in the fixed cost of the run: waiting for a node is not using
+one. It is the difference between an experiment and a deadline, and it is the
+reason a batch of ten is worth more than ten single assets.
+
+The peak memory is the number the 48 GB path turns on. The card has 48 GB of
+VRAM and the pipeline needs 27.89 GB of it, but the worker also holds the
+weights in RAM before it moves them, and it peaked at 47.54 GiB of the 64 GB
+the job asked for. An allocation of 48 GB would have failed.
+
+The environment the run used is locked in `pip-freeze-2026-11-29.txt`. The
+editable install of this project recorded the remote URL of the clone, and
+that URL held a GitHub token, so the token is replaced by `<redacted>` in the
+copy that is in the repository. The repository is public and is cloned without
+a token, so the credential is not needed for it.
 
 ## The assets
 
