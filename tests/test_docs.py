@@ -523,3 +523,30 @@ def test_the_cluster_sequence_never_puts_a_token_in_the_clone():
         text = path.read_text(encoding="utf-8")
         assert "git clone https://github.com/OumaCavin" in text or "ghp_" not in text
         assert "ghp_" not in text
+
+
+def test_the_fixed_share_quoted_in_the_documents_is_the_one_the_engine_computes():
+    """The shape of the curve is quoted in prose, and prose drifts.
+
+    The README once said the fixed part was 84% of the bill at N = 10 and 3%
+    at N = 1,000. The engine has always said 61.1% and 1.5%, and the cost
+    model table rounded one of the four columns the wrong way.
+    """
+    document, _ = metrics_mod.load_metrics(
+        REPO_ROOT / "data" / "reference_runs" / "course_h100_20kids_2026-11-14.json"
+    )
+    analysis = costs.analyze_step(
+        document,
+        step="clip",
+        price_per_hour=PRICE_PER_HOUR,
+        api_price_per_asset=API_PRICE,
+        startup_s=STARTUP_S,
+        n_values=(1, 10, 100, 1000),
+    )
+    for n in (1, 10, 100, 1000):
+        share = 100 * (analysis.fixed_usd / n) / analysis.cost_by_n[n]
+        quoted = f"{share:.1f}%"
+        assert quoted in COST_MODEL.read_text(encoding="utf-8"), quoted
+    for n in (10, 1000):
+        share = 100 * (analysis.fixed_usd / n) / analysis.cost_by_n[n]
+        assert f"{share:.1f}%" in README.read_text(encoding="utf-8")

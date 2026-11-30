@@ -78,7 +78,7 @@ Cost of one asset as the batch grows, on the H100 reference run:
 | --- | ---: | ---: | ---: | ---: |
 | Cost per asset | $1.6004 | $0.2463 | $0.1109 | $0.0973 |
 
-At N = 10 the fixed part is 61% of the bill. At N = 1,000 it is 1.5%. The
+At N = 10 the fixed part is 61.1% of the bill. At N = 1,000 it is 1.5%. The
 optimisation target inverts between those two points, which is the single most
 useful thing this repository teaches.
 

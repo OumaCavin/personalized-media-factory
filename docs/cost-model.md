@@ -63,7 +63,7 @@ F = (157.7 + 1045.976) s x $4.50 / 3600 = $1.504595 per run
 | Assets per run | 1 | 10 | 100 | 1,000 |
 | --- | ---: | ---: | ---: | ---: |
 | Cost per asset | $1.6004 | $0.2463 | $0.1109 | $0.0973 |
-| Fixed part as a share | 94% | 61% | 13% | 1.5% |
+| Fixed part as a share | 94.0% | 61.1% | 13.6% | 1.5% |
 
 The shape of that curve is the lesson. At N = 10 the fixed part is most of the
 bill and the only thing worth attacking is the weight download. At N = 1,000
