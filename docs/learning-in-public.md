@@ -3,17 +3,19 @@
 The course asks for a short post about the asset and the idea behind it, with
 `@DataTalksClub` and `@Nebius` tagged. Drafts for three channels.
 
-Everything published should carry the provenance note. The numbers below come
-from the course's published reference run, and saying so is more interesting
+Everything published should carry the provenance note. The numbers below are
+from this project's own run, on one NVIDIA L40S on a national HPC cluster, and
+saying which GPU and which card the money was spent on is more interesting
 than claiming otherwise.
 
 ## The provenance line to include
 
 ```text
-Timing and cost figures are re-derived from the course's published reference
-run (MIT, DataTalks.Club and Nebius) with my own cost engine; the engine
-reproduces their published breakevens on three GPUs. My own Job will replace
-them.
+Timing and cost figures are from my own run on the KENET CHUI cluster, one
+NVIDIA L40S, ten origins, re-derived with my own cost engine; the engine
+reproduces the course's published breakevens on three GPUs. The dollar
+figures use Nebius's published rate for the same card, because a shared
+cluster has no price list of its own.
 ```
 
 ## LinkedIn
@@ -27,23 +29,28 @@ into a 5 second silent loop for social. I picked it because origin storytelling
 is how a small roaster sells a commodity, and because 200 origins is a batch
 problem, not an image problem.
 
-The run: Wan2.2 image-to-video on one H100, as a single Nebius Serverless AI
-Job. One startup, one model load, ten animations, and the Job stops billing
-when it is done.
+The run: Wan2.2 image-to-video on one NVIDIA L40S, as a single Slurm job on a
+national HPC cluster. One startup, one model load, ten animations, and the job
+releases the node when it is done.
 
-  76.7 s  median generation time per asset
-  $0.0958 marginal compute cost per asset
-  $0.2025 what fal.ai charges per call for the same model
-  15      assets per run before self hosting beats the API
+  186.3 s  median generation time per asset
+  $0.0699  marginal compute cost per asset
+  $0.15    what fal.ai charges per call for the same model
+  2        assets per run before self hosting beats the API
 
 The part I did not expect: the breakeven is decided by the fixed cost, not the
-marginal one. It is the 126 GB weight download that has to be paid for, so
-caching the weights takes the breakeven from 15 assets to 2, while making the
-model twice as fast only takes it from 15 to 10. And the same workload has
-three answers depending on the price you pay for the GPU: 15 clips at the
-regular price, 5 at the spot snapshot, 2 at the live spot price this morning.
+marginal one, and on a shared cluster the fixed cost is almost nothing. There
+is no 126 GB weight download when the weights are already on the filesystem.
+What is left is the load of the model into GPU memory, and the course does not
+publish that number for this model on this card, so I measured it: 147.6 s.
+That one measurement is what turns a range into "2 assets per run".
 
-Code and the full cost model: https://github.com/OumaCavin/personalized-media-factory
+The same ten origins cost $2.59 on a serverless H100. This one cost $0.83, on
+a card that is more than three times cheaper per hour, and it waited 4 hours
+and 39 minutes for its node, which is not billed and is not in the cost.
+
+Code, the measurements and the full cost model:
+https://github.com/OumaCavin/personalized-media-factory
 
 @DataTalksClub @Nebius
 ```
@@ -53,14 +60,14 @@ Code and the full cost model: https://github.com/OumaCavin/personalized-media-fa
 ```text
 Module 1 of Production AI Agents for Generative Media is done.
 
-Ten Kenyan coffee origins, ten animated origin cards, one H100 Job, one weight
-download.
+Ten Kenyan coffee origins, ten animated origin cards, one Slurm job on one
+NVIDIA L40S on a national HPC cluster.
 
-76.7 s per card. $0.0958 each in marginal compute. A per-call API charges
-$0.2025 for the same model, so self hosting pays off from 15 cards per run.
+186.3 s per card. $0.0699 each in marginal compute. A per-call API charges
+$0.15 for the same model, so self hosting pays off from 2 cards per run.
 
-The fixed cost decides that number, not the marginal one. The weight download
-is what you have to beat.
+The fixed cost decides that number, not the marginal one, and the course does
+not publish the model load time for this card, so I measured it: 147.6 s.
 
 https://github.com/OumaCavin/personalized-media-factory
 
@@ -71,12 +78,32 @@ https://github.com/OumaCavin/personalized-media-factory
 
 ```text
 Module 1 done. Built "Living Origin Cards": an illustration plus a 5 second
-loop per Kenyan coffee origin, Wan2.2 image-to-video on one H100 as a
-Nebius Serverless AI Job. 76.7 s per asset, $0.0958 marginal cost, $0.2025
-for the same model per call on fal.ai, so self hosting breaks even at 15
+loop per Kenyan coffee origin, Wan2.2 image-to-video on one NVIDIA L40S as a
+Slurm job on a shared HPC cluster. 186.3 s per asset, $0.0699 marginal cost,
+$0.15 for the same model per call on fal.ai, so self hosting breaks even at 2
 cards per run. Cost model and code:
 https://github.com/OumaCavin/personalized-media-factory
 ```
+
+## Details you may want to pull out, one per post
+
+- **The load time is the answer.** 147.566 s to load the clip model into GPU
+  memory on an L40S. The course publishes a time per clip for this card and
+  not the load, and the load is what the breakeven turns on.
+- **The fixed cost nearly disappears on a shared cluster.** 252.566 s of fixed
+  time against 1,203.7 s on Nebius, because the weights are already on the
+  filesystem and there is no machine to start.
+- **The wait is not the cost.** 4 hours and 39 minutes queued for a node. It
+  is not billed, it is not in `F`, and it is the reason a batch of ten is
+  worth more than ten single assets.
+- **The memory is the limit, not the card.** The clip model peaks at 27.89 GB
+  of VRAM, but the worker holds the weights in RAM first, and the job peaked
+  at 47.54 GiB of the 64 GB it asked for. An allocation of 48 GB would have
+  failed.
+- **One asset in ten came out wrong.** Sana composed one origin in portrait
+  inside a square canvas and the crop kept the padding, so that one card has
+  black bars down both sides. It is in the repository with the other nine and
+  it is called out rather than quietly fixed.
 
 ## Rules
 
@@ -84,6 +111,9 @@ https://github.com/OumaCavin/personalized-media-factory
 - No credentials, no Endpoint tokens, no bucket keys, and no run IDs that are
   still billing. Stop or delete every Endpoint, Job and DevLab first, then
   check Billing to Usage the next day to confirm nothing is still billing.
+- The cluster has no Endpoint to stop and no bucket to empty, but the run
+  directory on scratch holds the ten clips and can be deleted when they are no
+  longer wanted.
 - Post after the cleanup, not before.
 
 ## Useful progress links to collect
@@ -97,4 +127,5 @@ posting as they happen:
 4. A post on the spot price versus regular price comparison.
 5. A post on the `F / N + c` model applied to a model I did not measure.
 6. The cross-check that my engine reproduces the published breakevens.
-7. A post on the first own-run Job, once it exists.
+7. The contact sheet of the ten cards, `data/own_runs/assets/contact-sheet.png`,
+   and the post about the load time that the course does not publish.
