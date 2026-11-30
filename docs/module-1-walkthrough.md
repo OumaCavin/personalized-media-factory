@@ -281,8 +281,25 @@ the per call API price. [cost-model.md](cost-model.md) derives all three.
 
 The form is at
 [courses.datatalks.club](https://courses.datatalks.club/production-ai-agents-generative-media/homework/module1)
-and the deadline is 1 December 2026 at 02:59 in your account timezone. The
-form does not accept late homework once it closes.
+and the deadline is **8 December 2026 at 02:59** in your account timezone. It
+was 1 December and was extended, so there is room to submit early and to
+improve the repository afterwards. The form does not accept late homework
+once it closes, which is the only reason to hurry.
+
+The rest of the course, from the same page, all in your account timezone:
+
+| Module or project | Deadline |
+| --- | --- |
+| Module 1: Make it work | 8 December 2026, 02:59 |
+| Module 2: Make it intelligent | 15 December 2026, 02:59 |
+| Module 3: Make it scale | 22 December 2026, 02:59 |
+| Module 4: Make it production ready | 28 December 2026, 02:59 |
+| Capstone, attempt 0 | 8 January 2027, 02:59 |
+| Capstone, attempt 1 | 16 January 2027, 02:59 |
+| Capstone, attempt 2 | 30 January 2027, 02:59 |
+
+The platform page shows these in the timezone it detects, which is the same
+moment one to three hours earlier than the account timezone.
 
 | Form field | Where the answer comes from |
 | --- | --- |
@@ -486,12 +503,18 @@ that padding: 107 pixels on the left and 126 on the right of the first frame.
 The other nine illustrations fill the canvas edge to edge, so this is one
 origin in ten and not a fault of the pipeline.
 
-Two things would fix it for a later run, and neither changes the cost model.
-Draw the illustration at the clip's shape rather than in a square, or crop
-the illustration to its painted content before it is resized into the frame.
-The first is cheaper, because the second only moves the bars from the sides
-to the top and the bottom. The pipeline in this repository is left as it was
-for this run, so that it reproduces what was measured.
+The crop has been changed since that run. It now cuts the padding off before
+it takes the frame, on the axis the crop keeps, so a picture with a dark sky
+at the top keeps its sky and only a solid bar is cut. A later run of the same
+origins draws the same illustrations, with the same seeds, and the frames
+come out without the bars. The card in this repository is the one the run of
+29 November made, because that is what the run made.
+
+Drawing the illustration at the shape of the clip rather than in a square
+would remove the cause instead of the symptom, and it is the better fix for
+a pipeline that will keep running: the model fills the frame it is given and
+there is nothing to crop. It changes the model settings, so it is a decision
+for Module 2 rather than a correction to this one.
 
 ### The three steps
 

@@ -32,7 +32,8 @@ illustrations fill the canvas edge to edge and have no bars at all.
 That is one asset in ten, and it is a defect of the illustration stage rather
 than of the animation: the illustration was asked for in a square and then
 cropped into a landscape frame, so a portrait composition cannot fill it. The
-fix for a later run is to draw the illustration at the clip's shape, or to
-crop the illustration to its painted content before it is resized. The
-pipeline in this repository is left as it was for this run, so that it
-reproduces what was measured.
+crop now cuts the padding off before it takes the frame, on the axis the crop
+keeps, so a picture with a dark sky keeps its sky and only a solid bar is
+cut. That change came after this run, so the card in this directory is the
+one the run made, and a later run of the same origins draws the same
+illustrations and comes out without the bars.

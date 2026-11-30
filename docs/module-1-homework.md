@@ -2,7 +2,7 @@
 
 **Course:** Production AI Agents for Generative Media (DataTalks.Club and Nebius)
 **Module:** 1, Make it work
-**Deadline:** 1 December 2026, 02:59 (account timezone)
+**Deadline:** 8 December 2026, 02:59 (account timezone). It was 1 December and was extended
 
 ## Which questions are being answered
 
@@ -92,10 +92,12 @@ saying plainly. One origin in ten, Nyeri, came out with black bars down both
 sides. Sana composed it in portrait inside the 512x512 canvas it was given
 and padded the sides with black, and the crop into the clip's 832x480 shape
 kept that padding. The other nine illustrations fill the canvas edge to edge
-and have no bars. The fix for a later run is to draw the illustration at the
-clip's shape, or to crop the illustration to its painted content before it is
-resized. The pipeline in this repository is left as it was for this run, so
-that it reproduces what was measured.
+and have no bars.
+
+The crop has been changed since that run: it now cuts the padding off before
+it takes the frame, on the axis the crop keeps, so a picture with a dark sky
+keeps its sky and only a solid bar is cut. The card above is the one the run
+made, because that is what the run made.
 
 The engine was validated against the course's own published results before
 being used for anything else: it reproduces the published breakevens of 15
