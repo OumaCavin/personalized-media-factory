@@ -37,18 +37,33 @@ call?"**
 
 ## Results at a glance
 
-One run of ten origins, one H100, one Job. Measured times from the course's
-published reference run, projected at the published prices.
+This repository's own run: ten origins, one NVIDIA L40S, one Slurm job on a
+shared HPC cluster. The times are measured. The dollar figures use Nebius's
+published rate for the same card, because a shared cluster has no price list
+of its own.
 
 | | |
 | --- | --- |
-| Model | Wan2.2-I2V-A14B (image to video), fed by a Sana illustration |
-| Run on | Nebius Serverless AI **Job**, one NVIDIA H100 80GB |
-| Median generation time per asset | **76.7 s** |
-| Marginal compute cost per asset, `c` | **$0.0958** at the H100 regular price of $4.50/GPU-hour |
-| Fixed cost per run, `F` | **$1.5046** (157.7 s startup + 1,046.0 s of weight loading) |
-| Per call API compared | **fal.ai**, same model, **$0.2025** per 480p clip |
-| Self host breakeven | **15 assets per run** at the regular price, 5 at the spot snapshot |
+| Model | Wan2.2-TI2V-5B (image to video), fed by a Sana illustration |
+| Run on | One Slurm job, one NVIDIA L40S 48 GB, node `hpc-icolo-11` |
+| Median generation time per asset | **186.3 s** for the clip, 187.8 s for the whole card |
+| Marginal compute cost per asset, `c` | **$0.0699** at $1.35/GPU-hour |
+| Fixed cost per run, `F` | **$0.0947** (105 s startup + 147.6 s of model load) |
+| Per call API compared | **fal.ai**, same model, **$0.15** per clip |
+| Self host breakeven | **2 assets per run** |
+| The ten origins | **$0.83**, against $2.59 for the same ten on a serverless H100 |
+
+The ten frames that were animated are in the repository, so the run can be
+looked at rather than taken on trust:
+
+![The ten frames the run animated](data/own_runs/assets/contact-sheet.png)
+
+The course's published H100 run is kept beside it in `data/reference_runs/` and
+in [docs/cost-model.md](docs/cost-model.md), because the comparison is the
+point: the H100 path is faster per clip and more than three times the price
+per hour, and the shared cluster still wins because there is no 126 GB weight
+download to pay for. The load time of 147.6 s is the number the course does
+not publish for this model on this card, and this run measured it.
 
 A spot price is a moving target: the H100 in eu-north1 was $0.79 per GPU hour
 at 04:11 UTC on 23 November 2026 and $2.37 at 20:57 UTC the same day, and the
@@ -57,13 +72,13 @@ the model, the code or the run. Quote the price of the region you actually
 used, and date it. `mediagen spot-price` reads the live price and prints what
 it does to this run.
 
-Cost of one asset as the batch grows:
+Cost of one asset as the batch grows, on the H100 reference run:
 
 | Assets per run | 1 | 10 | 100 | 1,000 |
 | --- | ---: | ---: | ---: | ---: |
 | Cost per asset | $1.6004 | $0.2463 | $0.1109 | $0.0973 |
 
-At N = 10 the fixed part is 84% of the bill. At N = 1,000 it is 3%. The
+At N = 10 the fixed part is 61% of the bill. At N = 1,000 it is 1.5%. The
 optimisation target inverts between those two points, which is the single most
 useful thing this repository teaches.
 
@@ -80,12 +95,14 @@ data/origins.csv
         |
         v
   +-------------------------------------------+
-  |  Nebius Serverless AI Job, one H100      |
+  |  One batch on one GPU                     |
+  |  a Nebius Serverless AI Job on an H100,   |
+  |  or a Slurm job on an L40S, same worker   |
   |                                           |
-  |  1. illustration  Sana        512x512    |  GPU   ~0.8 s each
-  |  2. first frame   Pillow      832x480    |  CPU   ~0.4 s each
-  |  3. clip          Wan2.2 I2V  832x480    |  GPU  ~76.7 s each
-  |            81 frames at 16 fps = 5.06 s   |
+  |  1. illustration  Sana        512x512    |  GPU   ~1.3 s each
+  |  2. first frame   Pillow      832x480    |  CPU   ~0.2 s each
+  |  3. clip          Wan2.2 I2V  832x480    |  GPU  186.3 s each
+  |           121 frames at 24 fps = 5.04 s   |
   +-------------------------------------------+
         |
         v
@@ -325,10 +342,11 @@ to generate one, and no batch size fixes that. The convention here is `0`.
 Every metrics file says where it came from, and the analysis refuses to
 pretend otherwise.
 
-- `own-run` — measured by this project. Numbers are yours to quote.
+- `own-run` — measured by this project. The L40S run of 29 November 2026 is
+  one of these, and the answers are built from it.
 - `course-reference-run` — measured by the course authors and published under
-  the MIT licence. Used here because the environment this repository was
-  authored in had no GPU and no Nebius account.
+  the MIT licence. The H100 figures are these, and they are kept because the
+  comparison against a serverless GPU is the point.
 
 `mediagen analyze` prints a warning for anything that is not an `own-run`, and
 `docs/` states the provenance of every figure it quotes. Running
