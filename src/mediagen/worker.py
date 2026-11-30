@@ -150,6 +150,59 @@ def load_wan_pipeline(profile: RunProfile, cpu_offload: bool = False):
     return pipe
 
 
+#: How dark a pixel has to be to count as padding rather than as picture.
+PADDING_THRESHOLD = 40
+
+
+def trim_padding(image, axis: str = "horizontal"):
+    """Cut the black padding off an illustration, on the axis that shows.
+
+    Sana draws in the shape it is asked for, but it does not always fill it.
+    Some illustrations come out as a portrait composition inside the square
+    canvas, with the sides padded in black, and cropping that square to the
+    clip's landscape shape keeps the padding: the card comes out with two
+    black bars down its sides. Cutting the padding off first is what the crop
+    should have done.
+
+    Only the axis the crop keeps is trimmed, because only the padding on that
+    axis survives the crop. A portrait picture cut into a landscape frame
+    keeps its full width, so its side padding is the part that shows, and a
+    dark sky at the top of the picture is left alone.
+
+    A border is padding only when it is dark all the way along it. A night
+    sky has bright pixels in the strip beside it, and nothing is cut off one.
+    """
+    grey = image.convert("L")
+    width, height = image.width, image.height
+    box = grey.point(lambda value: 255 if value > PADDING_THRESHOLD else 0).getbbox()
+    if box is None:
+        return image
+    left, top, right, bottom = box
+
+    if axis == "horizontal":
+        if (right - left) < width * 0.4:
+            return image
+        strips = ((0, 0, left, height), (right, 0, width, height))
+        if any(
+            grey.crop(strip).getextrema()[1] > PADDING_THRESHOLD
+            for strip in strips
+            if strip[2] > strip[0]
+        ):
+            return image
+        return image.crop((left, 0, right, height))
+
+    if (bottom - top) < height * 0.4:
+        return image
+    strips = ((left, 0, right, top), (left, bottom, right, height))
+    if any(
+        grey.crop(strip).getextrema()[1] > PADDING_THRESHOLD
+        for strip in strips
+        if strip[3] > strip[1]
+    ):
+        return image
+    return image.crop((0, top, width, bottom))
+
+
 def make_first_frame(
     illustration_path: Path,
     target: Path,
@@ -158,9 +211,10 @@ def make_first_frame(
 ) -> float:
     """Crop the square illustration to the clip aspect ratio and resize it.
 
-    The crop is a centre crop to the clip's shape followed by a resize. It runs
-    on the CPU, but it runs on the GPU machine, so it is billed at the GPU
-    price and is counted in the per asset time.
+    The crop is a centre crop to the clip's shape followed by a resize, after
+    any black padding on the axis the crop keeps has been cut off. It runs on
+    the CPU, but it runs on the GPU machine, so it is billed at the GPU price
+    and is counted in the per asset time.
     """
     from PIL import Image
 
@@ -171,13 +225,25 @@ def make_first_frame(
         source_ratio = image.width / image.height
         target_ratio = target_width / target_height
         if source_ratio > target_ratio:
-            new_width = int(round(image.height * target_ratio))
-            left = (image.width - new_width) // 2
-            image = image.crop((left, 0, left + new_width, image.height))
+            # The crop keeps the full height and takes the sides.
+            image = trim_padding(image, axis="vertical")
+            source_ratio = image.width / image.height
+            if source_ratio > target_ratio:
+                new_width = int(round(image.height * target_ratio))
+                left = (image.width - new_width) // 2
+                image = image.crop((left, 0, left + new_width, image.height))
         else:
-            new_height = int(round(image.width / target_ratio))
-            top = (image.height - new_height) // 2
-            image = image.crop((0, top, image.width, top + new_height))
+            # The crop keeps the full width and takes the top and the bottom.
+            image = trim_padding(image, axis="horizontal")
+            source_ratio = image.width / image.height
+            if source_ratio > target_ratio:
+                new_width = int(round(image.height * target_ratio))
+                left = (image.width - new_width) // 2
+                image = image.crop((left, 0, left + new_width, image.height))
+            else:
+                new_height = int(round(image.width / target_ratio))
+                top = (image.height - new_height) // 2
+                image = image.crop((0, top, image.width, top + new_height))
         image = image.resize((target_width, target_height), Image.LANCZOS)
         image.save(target, format="PNG")
     return time.perf_counter() - started

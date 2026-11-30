@@ -213,3 +213,68 @@ def test_a_resumed_job_that_does_work_reports_its_own_startup(tmp_path):
     assert later["startup_s"] == 93.0
     on_disk = json.loads((tmp_path / "metrics.json").read_text(encoding="utf-8"))
     assert on_disk["startup_s"] == 93.0
+
+
+def _padded_illustration(path: Path, bars: int = 64) -> None:
+    """A square with black bars down both sides and a picture in the middle."""
+    image = Image.new("RGB", (512, 512), (0, 0, 0))
+    for x in range(bars, 512 - bars):
+        for y in range(512):
+            image.putpixel((x, y), (30, 90 + (y % 60), 60))
+    image.save(path)
+
+
+def test_black_padding_is_cut_off_before_the_crop(tmp_path):
+    """The Nyeri card of the run came out with two black bars down its sides.
+
+    Sana drew it as a portrait composition inside the square canvas and padded
+    the sides, and cropping the square to the landscape shape of the clip kept
+    the padding.
+    """
+    source = tmp_path / "illustration.png"
+    target = tmp_path / "first_frame.png"
+    _padded_illustration(source)
+    worker.make_first_frame(source, target, 832, 480)
+    with Image.open(target) as frame:
+        grey = frame.convert("L")
+        assert grey.getextrema()[1] > 40, "the frame is entirely black"
+        columns = grey.point(lambda value: 255 if value > 40 else 0).getbbox()
+        assert columns[0] == 0, "the frame still has a black bar on the left"
+        assert columns[2] == 832, "the frame still has a black bar on the right"
+
+
+def test_a_full_bleed_illustration_is_not_cut(tmp_path):
+    """A picture that fills the canvas is a picture, not a padded one."""
+    source = tmp_path / "illustration.png"
+    target = tmp_path / "first_frame.png"
+    image = Image.new("RGB", (512, 512), (30, 90, 60))
+    for x in range(512):
+        for y in range(512):
+            image.putpixel((x, y), (30 + (x % 200), 90, 60))
+    image.save(source)
+    worker.make_first_frame(source, target, 832, 480)
+    with Image.open(target) as frame:
+        grey = frame.convert("L")
+        box = grey.point(lambda value: 255 if value > 40 else 0).getbbox()
+        assert box[0] == 0 and box[2] == 832
+
+
+def test_a_dark_sky_is_not_mistaken_for_padding(tmp_path):
+    """A night sky at the top is part of the picture and must survive.
+
+    Only a border that is dark all the way along it is padding. A picture
+    whose top is a dark sky has bright pixels in the strip above its content,
+    and nothing is cut off it.
+    """
+    source = tmp_path / "illustration.png"
+    target = tmp_path / "first_frame.png"
+    image = Image.new("RGB", (512, 512), (4, 6, 12))
+    for x in range(512):
+        for y in range(200, 512):
+            image.putpixel((x, y), (30, 90, 60))
+    image.save(source)
+    worker.make_first_frame(source, target, 832, 480)
+    with Image.open(target) as frame:
+        grey = frame.convert("L")
+        box = grey.point(lambda value: 255 if value > 40 else 0).getbbox()
+        assert box[1] > 0, "the dark sky was cut off"
