@@ -1,0 +1,11 @@
+JobID         Partition                                AllocTRES    Elapsed              Submit               Start                 End     MaxRSS   TotalCPU      State
+------------ ---------- ---------------------------------------- ---------- ------------------- ------------------- ------------------- ---------- ---------- ----------
+63600           gpulong billing=16,cpu=16,gres/gpu=1,mem=64G,no+   00:42:36 2026-11-30T20:07:23 2026-12-02T16:52:24 2026-12-02T17:35:00             39:05.672  COMPLETED
+63600.batch                     cpu=16,gres/gpu=1,mem=64G,node=1   00:42:36 2026-12-02T16:52:24 2026-12-02T16:52:24 2026-12-02T17:35:00  49808660K  39:05.672  COMPLETED
+63600.extern            billing=16,cpu=16,gres/gpu=1,mem=64G,no+   00:42:36 2026-12-02T16:52:24 2026-12-02T16:52:24 2026-12-02T17:35:00              00:00:00  COMPLETED
+
+JobID           JobName  Partition    Account  AllocCPUS      State ExitCode
+------------ ---------- ---------- ---------- -------- ----
+63600          mediagen    gpulong        uon         16  COMPLETED      0:0
+63600.batch       batch                   uon         16  COMPLETED      0:0
+63600.extern     extern                   uon         16  COMPLETED      0:0

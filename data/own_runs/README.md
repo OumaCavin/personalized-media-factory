@@ -118,11 +118,37 @@ one. It is the difference between an experiment and a deadline, and it is the
 reason a batch of ten is worth more than ten single assets.
 
 The second job, 63600, held the node for 2,556 s, which is 0.7100 node hours
-and $0.9585 at $1.35 per GPU hour. Its queue wait is not in the repository
-yet: that job was made before the batch script learned to read the submit
-time out of `sacct`, so its own log says the wait cannot be reported, and
-the line is in the cluster's accounting database instead. `sacct -j 63600`
-prints it.
+and $0.9585 at $1.35 per GPU hour. Its accounting record is in
+`raw/sacct_63600.txt`:
+
+| Quantity | Value |
+| --- | ---: |
+| Submitted | 2026-11-30 20:07:23 |
+| Started | 2026-12-02 16:52:24 |
+| Ended | 2026-12-02 17:35:00 |
+| Wait for a node | **161101 s**, 44 h 45 min 1 s |
+| Elapsed | 2556 s, 0.7100 node hours |
+| Allocation | 16 CPUs, 1 NVIDIA L40S, 64 GB of memory, 1 node |
+| Peak resident memory | 49808660 K, 47.51 GiB, 74% of the allocation |
+| CPU time | 2346 s of the 40896 CPU seconds the allocation held, 5.7% |
+| State | COMPLETED |
+
+That wait is six times as long as the first one. The job was submitted on the
+Monday evening and started on the Wednesday afternoon, and none of it is in
+the code: it is the queue of a shared cluster over two days. It is still not
+in the fixed cost of the run, because waiting for a node is not using one,
+and it is still in the schedule.
+
+**One clock, two readings.** The accounting database and the job log do not
+always agree on the wall clock, and the difference matters if they are
+mixed. Job 63500 logged its own start at 16:04:52, which is exactly what
+`sacct` reports. Job 63600 logged 13:52:24, three hours earlier, because the
+node it landed on reports UTC while the accounting database reports the
+cluster's local time. The startup arithmetic is unaffected, because it is a
+difference inside one job: 13:52:24 to 13:59:27 is the 423 s the worker
+reported, and 16:04:52 to 16:06:37 is the 105 s of the first run. What must
+not be done is subtracting a timestamp of one source from a timestamp of the
+other, which would be wrong by three hours.
 
 The peak memory is the number the 48 GB path turns on. The card has 48 GB of
 VRAM and the pipeline needs 27.89 GB of it, but the worker also holds the
