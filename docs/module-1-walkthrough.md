@@ -562,6 +562,16 @@ sbatch scripts/run_pipeline_chui.sh
 scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
 
+That last command analyses the new run **together with** the runs already
+in the repository, because the answers are the median of them: a `--metrics`
+on the command line adds a run to the set rather than replacing it, and the
+same file twice is still one run. To analyse a different set, set `METRICS`
+instead, which replaces it:
+
+```bash
+METRICS=~/scratch/mediafactory/runs/chui-<date>/metrics.json ./scripts/analyze.sh
+```
+
 The workspace folder can be called anything: both cluster scripts find the
 repository relative to their own path, so the name is yours to choose, and a
 test in `tests/test_chui_scripts.py` checks that.

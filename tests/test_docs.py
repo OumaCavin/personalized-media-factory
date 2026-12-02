@@ -334,6 +334,24 @@ def test_the_wait_of_the_second_run_is_derived_from_the_accounting_file():
     assert str(elapsed) in own, "the own run README does not quote the elapsed time"
 
 
+def test_the_documents_say_what_the_analysis_command_does():
+    """The command in the README and the walkthrough has two behaviours.
+
+    On its own it analyses the runs of this project, and with a --metrics
+    it analyses those runs plus the new one. A reader who does not know
+    that would expect the --metrics to replace them, and would get a
+    median of three runs instead of one.
+    """
+    for path in (README, WALKTHROUGH):
+        text = " ".join(path.read_text(encoding="utf-8").split())
+        assert "adds a run to the set" in text, path.name
+        assert "METRICS=" in text, path.name
+
+    script = (REPO_ROOT / "scripts" / "analyze.sh").read_text(encoding="utf-8")
+    assert "adds a run to the set" in script
+    assert "METRICS=" in script
+
+
 def test_the_committed_answers_are_what_the_engine_generates():
     """The generated file has to be exactly what the engine produces.
 

@@ -243,6 +243,12 @@ sbatch scripts/run_pipeline_chui.sh
 ./scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
 
+Step 4 analyses your new run **together with** the runs already in the
+repository, because the answers are the median of them: a `--metrics` on the
+command line adds a run to the set rather than replacing it. The same file
+twice is still one run. To analyse a different set, set `METRICS` instead,
+which replaces it: `METRICS=<file> ./scripts/analyze.sh`.
+
 Every later run is the same five steps in the same order. The repository is
 pulled first, so the scripts that run are the ones you just pulled, and the
 weights are in place before the job is submitted, because the job checks them
@@ -263,7 +269,9 @@ sbatch scripts/run_pipeline_chui.sh
 squeue -u $USER
 tail -f ~/scratch/mediafactory/logs/pipeline_<jobid>.out
 
-# 5. turn the measurements into the cost table
+# 5. turn the measurements into the cost table. It adds the new run to
+#    the runs already in the repository, so the answers are the median of all
+#    of them.
 ./scripts/analyze.sh --metrics ~/scratch/mediafactory/runs/chui-<date>/metrics.json
 ```
 

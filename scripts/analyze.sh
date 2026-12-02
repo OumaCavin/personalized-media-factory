@@ -12,8 +12,22 @@ export PYTHONPATH="$REPO_ROOT/src"
 # The default is every run this project made on the KENET CHUI cluster,
 # because the analysis takes the median of them: one run is one sample of a
 # quantity the cluster decides, and the startup of the two runs is 105 s and
-# 423 s. Point METRICS at any other file to regenerate the answers from that
-# one instead:
+# 423 s.
+#
+# There are two ways to choose the set of runs, and they are not the same
+# thing:
+#
+#   ./scripts/analyze.sh
+#     the runs of this project, which is what the answers are built from
+#
+#   ./scripts/analyze.sh --metrics <a new run>
+#     the runs of this project plus the new one, because a --metrics on the
+#     command line adds a run to the set. This is the command to run after a
+#     further run on the cluster: the answers become the median of all of
+#     them. The same file twice is still one run.
+#
+#   METRICS="<one file> <another file>" ./scripts/analyze.sh
+#     exactly those runs, because the environment variable replaces the set:
 #   METRICS=data/reference_runs/course_h100_20kids_2026-11-14.json ./scripts/analyze.sh
 METRICS="${METRICS:-$REPO_ROOT/data/own_runs/chui_l40s_2026-11-29.json $REPO_ROOT/data/own_runs/chui_l40s_2026-12-02.json}"
 OUTPUT="${OUTPUT:-$REPO_ROOT/docs/homework-answers.generated.md}"
