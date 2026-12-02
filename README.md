@@ -246,8 +246,11 @@ sbatch scripts/run_pipeline_chui.sh
 Step 4 analyses your new run **together with** the runs already in the
 repository, because the answers are the median of them: a `--metrics` on the
 command line adds a run to the set rather than replacing it. The same file
-twice is still one run. To analyse a different set, set `METRICS` instead,
-which replaces it: `METRICS=<file> ./scripts/analyze.sh`.
+twice is still one run, and so is a copy of it: the file the job wrote on the
+cluster and the analysis input in the repository carry the same run id, so
+pointing at the copy on scratch does not count that run twice. To analyse a
+different set, set `METRICS` instead, which replaces it:
+`METRICS=<file> ./scripts/analyze.sh`.
 
 Every later run is the same five steps in the same order. The repository is
 pulled first, so the scripts that run are the ones you just pulled, and the
