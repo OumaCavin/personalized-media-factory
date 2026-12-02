@@ -479,3 +479,66 @@ def test_the_same_run_given_twice_is_counted_once():
     )
     assert result.returncode == 0, result.stderr
     assert "runs    : 1" in result.stdout
+
+
+def _analyze(*paths: Path) -> str:
+    """Run the analysis over the given metrics files and return its output."""
+    import os
+    import subprocess
+    import sys
+
+    command = [sys.executable, "-m", "mediagen", "analyze"]
+    for path in paths:
+        command += ["--metrics", str(path)]
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def test_a_copy_of_a_run_is_the_same_run():
+    """The file the job wrote and the analysis input are one run.
+
+    They are two files under one run id, and the file the job wrote is
+    what a reader has on the cluster. Counting it twice would pull the
+    median towards that run and quietly change every figure.
+    """
+    analysis_input = REPO_ROOT / "data" / "own_runs" / "chui_l40s_2026-12-02.json"
+    the_file_the_job_wrote = REPO_ROOT / "data" / "own_runs" / "raw" / "chui-20261202.metrics.json"
+    output = _analyze(analysis_input, the_file_the_job_wrote)
+    assert "runs    : 1" in output
+
+
+def test_the_analysis_script_names_the_runs_it_analyses(tmp_path):
+    """The line the script prints is the set of runs, not the default set.
+
+    It was wrong once: it named the runs in the repository while the
+    command line was the one analysed, which is how a reader came to think
+    that a --metrics replaced the set rather than adding to it.
+    """
+    import os
+    import subprocess
+
+    result = subprocess.run(
+        [
+            "bash",
+            str(REPO_ROOT / "scripts" / "analyze.sh"),
+            "--metrics",
+            str(REPO_ROOT / "data" / "own_runs" / "raw" / "chui-20261202.metrics.json"),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        env={**os.environ, "OUTPUT": str(tmp_path / "answers.md")},
+    )
+    assert result.returncode == 0, result.stderr
+    line = next(
+        line for line in result.stdout.splitlines() if line.startswith("==> analysing")
+    )
+    assert "chui_l40s_2026-11-29.json" in line
+    assert "chui-20261202.metrics.json" in line

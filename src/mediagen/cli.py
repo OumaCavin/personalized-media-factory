@@ -233,16 +233,49 @@ def _metrics_paths(args: argparse.Namespace) -> list[str]:
     return unique
 
 
+def _run_identity(document: dict[str, Any], path: str) -> str:
+    """What makes two files the same run.
+
+    A run gives itself a name, and two copies of one run carry the same
+    one: the file the job wrote on the cluster and the analysis input in
+    the repository are one run under two paths, and a reader who analyses
+    both would count the run twice. A file without a name is identified by
+    its path.
+    """
+    config = document.get("config") or {}
+    run_id = config.get("run_id")
+    if run_id:
+        return f"run:{run_id}"
+    return f"path:{os.path.realpath(path)}"
+
+
 def _analysis_inputs(
     args: argparse.Namespace,
-) -> tuple[list[dict[str, Any]], float, float, list[metrics_mod.Provenance], float, dict[str, Any]]:
+) -> tuple[
+    list[str],
+    list[dict[str, Any]],
+    float,
+    float,
+    list[metrics_mod.Provenance],
+    float,
+    dict[str, Any],
+]:
     paths = _metrics_paths(args)
     documents: list[dict[str, Any]] = []
     provenances: list[metrics_mod.Provenance] = []
+    used: list[str] = []
+    seen: set[str] = set()
     for path in paths:
         document, provenance = metrics_mod.load_metrics(path)
+        identity = _run_identity(document, path)
+        if identity in seen:
+            # The same run under another path. It is counted once, because a
+            # run counted twice pulls the median towards it.
+            continue
+        seen.add(identity)
         documents.append(document)
         provenances.append(provenance)
+        used.append(path)
     document = documents[0]
     prices = _load_json(Path(args.prices))
     api_prices = _load_json(Path(args.api_prices))
@@ -257,16 +290,15 @@ def _analysis_inputs(
         resolution=args.resolution,
     )
     startup = [_resolve_startup(document, args) for document in documents]
-    return documents, price, api_price, provenances, startup, service
+    return used, documents, price, api_price, provenances, startup, service
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
-    documents, price, api_price, provenances, startup, service = _analysis_inputs(args)
+    paths, documents, price, api_price, provenances, startup, service = _analysis_inputs(args)
     for provenance in provenances:
         metrics_mod.warn_if_not_own_run(provenance)
     document = documents[0]
 
-    paths = _metrics_paths(args)
     print(f"metrics : {', '.join(paths)}")
     if len(documents) > 1:
         print(f"runs    : {len(documents)} (the figures are the median of them)")
@@ -314,7 +346,7 @@ def _run_name(document: dict[str, Any]) -> str:
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    documents, price, api_price, provenances, startup, service = _analysis_inputs(args)
+    _paths, documents, price, api_price, provenances, startup, service = _analysis_inputs(args)
     for provenance in provenances:
         metrics_mod.warn_if_not_own_run(provenance)
     document = documents[0]

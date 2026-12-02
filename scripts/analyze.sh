@@ -24,7 +24,9 @@ export PYTHONPATH="$REPO_ROOT/src"
 #     the runs of this project plus the new one, because a --metrics on the
 #     command line adds a run to the set. This is the command to run after a
 #     further run on the cluster: the answers become the median of all of
-#     them. The same file twice is still one run.
+#     them. The same file twice is still one run, and so is a copy of it: the
+#     file the job wrote on the cluster and the analysis input in the
+#     repository carry the same run id.
 #
 #   METRICS="<one file> <another file>" ./scripts/analyze.sh
 #     exactly those runs, because the environment variable replaces the set:
@@ -39,7 +41,24 @@ for path in ${METRICS}; do
   METRICS_ARGS+=(--metrics "${path}")
 done
 
-echo "==> analysing ${METRICS}"
+# The runs that will be analysed: the set above, plus any --metrics given
+# on the command line, which adds a run to it. This line was wrong once,
+# and it is how a reader came to think that a --metrics replaced the set:
+# it named the set in the repository while the command line was the one
+# that was analysed.
+RUNS=()
+for path in ${METRICS}; do
+  RUNS+=("${path}")
+done
+previous=""
+for argument in "$@"; do
+  if [ "${previous}" = "--metrics" ]; then
+    RUNS+=("${argument}")
+  fi
+  previous="${argument}"
+done
+
+echo "==> analysing ${RUNS[*]}"
 python3 -m mediagen analyze "${METRICS_ARGS[@]}" "$@"
 
 echo
