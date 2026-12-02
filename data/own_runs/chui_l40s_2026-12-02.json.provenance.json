@@ -1,0 +1,8 @@
+{
+  "source": "own-run",
+  "measured_by": "Cavin Otieno",
+  "measured_at": "2026-12-02",
+  "license": "MIT",
+  "url": "",
+  "note": "Measured on the KENET CHUI cluster on 2026-12-02, job 63600, node hpc-icolo-01, partition gpulong, one NVIDIA L40S, ten origins, with the l40s profile. The file the job wrote is kept verbatim at data/own_runs/raw/chui-20261202.metrics.json (sha256 e893126f6a8aaee537a2565d47f74d86e1941ccd3452a27fb22b125bf468ad27). Only the provenance note differs from it.\n\nThis is the second run of the same pipeline, four days after the first. The ten clips are byte for byte the clips of the run of 29 November: the seeds are fixed and the pipeline is deterministic, so the two runs differ only in how long the machine took to start and to load the weights. The startup is 423 s against the 105 s of the first run, because importing torch on this node read the environment from the shared filesystem with a cold cache and took 373 s instead of 27 s. The clip model load is 171.537 s against 147.566 s, for the same reason: five checkpoint shards read over the network in 123 s instead of 99 s. The median clip is 186.781 s against 186.305 s, which is 0.26% apart."
+}

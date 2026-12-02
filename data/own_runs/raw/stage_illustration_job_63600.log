@@ -1,0 +1,24 @@
+2026-12-02 13:59:27 [pipeline] illustration: drawing one illustration per origin with Sana
+records: 10 from /home/couma/personalized-media-factory-workspace/data/origins.csv
+out: /home/couma/scratch/mediafactory/runs/chui-20261202
+profile: wan2.2-ti2v-5b on NVIDIA L40S
+Couldn't connect to the Hub: Cannot reach https://huggingface.co/api/models/Efficient-Large-Model/Sana_1600M_1024px_diffusers/revision/ac0da2ff55fbe434795be0dce883042e4d49e2fc: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable..
+Will try to load from local cache.
+Loading pipeline components...:   0%|          | 0/5 [00:00<?, ?it/s]Loading pipeline components...:  20%|██        | 1/5 [00:01<00:04,  1.01s/it]Loading pipeline components...:  40%|████      | 2/5 [00:01<00:01,  2.07it/s]Loading pipeline components...:  60%|██████    | 3/5 [00:02<00:01,  1.01it/s]
+Loading weights:   0%|          | 0/288 [00:00<?, ?it/s][A
+Loading weights:   0%|          | 1/288 [00:10<50:08, 10.48s/it][A
+Loading weights:  74%|███████▎  | 212/288 [00:10<00:02, 28.45it/s][ALoading weights: 100%|██████████| 288/288 [00:13<00:00, 21.91it/s]
+Loading pipeline components...:  80%|████████  | 4/5 [00:16<00:05,  5.95s/it]Loading pipeline components...: 100%|██████████| 5/5 [00:23<00:00,  6.38s/it]Loading pipeline components...: 100%|██████████| 5/5 [00:23<00:00,  4.68s/it]
+There are modules in AutoencoderDC that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+illustration model loaded in 58.237 s
+illustration o01 5.81 s
+illustration o02 1.341 s
+illustration o03 1.322 s
+illustration o04 1.35 s
+illustration o05 1.321 s
+illustration o06 1.319 s
+illustration o07 1.376 s
+illustration o08 1.379 s
+illustration o09 1.362 s
+illustration o10 1.359 s
+done: /home/couma/scratch/mediafactory/runs/chui-20261202 (metrics: /home/couma/scratch/mediafactory/runs/chui-20261202/metrics.json)

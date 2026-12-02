@@ -1,0 +1,6 @@
+2026-12-02 14:00:48 [pipeline] first_frame: cropping every illustration to the clip shape
+records: 10 from /home/couma/personalized-media-factory-workspace/data/origins.csv
+out: /home/couma/scratch/mediafactory/runs/chui-20261202
+profile: wan2.2-ti2v-5b on NVIDIA L40S
+first frame: 0.177 s median
+done: /home/couma/scratch/mediafactory/runs/chui-20261202 (metrics: /home/couma/scratch/mediafactory/runs/chui-20261202/metrics.json)
