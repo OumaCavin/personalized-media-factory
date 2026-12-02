@@ -447,3 +447,35 @@ def test_summarising_a_step_a_run_does_not_have_is_reported():
 def test_summarising_nothing_is_refused():
     with pytest.raises(ValueError):
         costs.summarize_runs([], step="clip", price_per_hour=1.35)
+
+
+def test_the_same_run_given_twice_is_counted_once():
+    """A run that is already in the set must not be counted twice.
+
+    It is easy to ask for a run that is already there, and a run counted
+    twice pulls the median towards it, which would quietly change every
+    figure in the answers.
+    """
+    import os
+    import subprocess
+    import sys
+
+    path = REPO_ROOT / "data" / "own_runs" / "chui_l40s_2026-11-29.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mediagen",
+            "analyze",
+            "--metrics",
+            str(path),
+            "--metrics",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "runs    : 1" in result.stdout

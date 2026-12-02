@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -214,9 +215,22 @@ def _metrics_paths(args: argparse.Namespace) -> list[str]:
     One file is one run. Several files are several runs of the same pipeline,
     and the analysis takes the median of them, because one run is one sample
     of a quantity that the cluster decides.
+
+    The same file twice is one run. It is easy to ask for a run that is
+    already in the set, and a run that is counted twice pulls the median
+    towards it, so the paths are compared by the file they point at and not
+    by the way they were written.
     """
     paths = list(args.metrics) if args.metrics else [str(DEFAULT_METRICS)]
-    return paths
+    unique: list[str] = []
+    seen: set[str] = set()
+    for path in paths:
+        key = os.path.realpath(path)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(path)
+    return unique
 
 
 def _analysis_inputs(
@@ -256,6 +270,8 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     print(f"metrics : {', '.join(paths)}")
     if len(documents) > 1:
         print(f"runs    : {len(documents)} (the figures are the median of them)")
+    else:
+        print("runs    : 1")
     print(f"gpu     : {document.get('gpu')} ({document.get('platform')}, {document.get('region')})")
     print(f"price   : {_fmt_usd(price, 2)} per GPU hour")
     print(f"api     : {_fmt_usd(api_price)} per asset ({service['endpoint_id']})\n")
