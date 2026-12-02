@@ -296,3 +296,154 @@ def test_reference_runs_all_carry_provenance():
 def test_own_run_provenance_does_not_warn(capsys):
     metrics_mod.warn_if_not_own_run(metrics_mod.new_provenance())
     assert capsys.readouterr().out == ""
+
+
+# ---------------------------------------------------------------------------
+# Several runs of the same step
+# ---------------------------------------------------------------------------
+
+
+def _own_run(name: str) -> dict:
+    document, _ = metrics_mod.load_metrics(REPO_ROOT / "data" / "own_runs" / name)
+    return document
+
+
+def test_one_run_summarises_to_the_same_numbers_as_the_single_run_analysis():
+    """The summary of one run is the analysis of that run.
+
+    Otherwise the multi run path would be a second cost model, and the two
+    would drift apart without anybody noticing.
+    """
+    document = _own_run("chui_l40s_2026-11-29.json")
+    single = costs.analyze_step(
+        document,
+        step="clip",
+        price_per_hour=1.35,
+        api_price_per_asset=0.15,
+        startup_s=document["startup_s"],
+    )
+    summary = costs.summarize_runs(
+        [document],
+        step="clip",
+        price_per_hour=1.35,
+        api_price_per_asset=0.15,
+        startup_s=document["startup_s"],
+    )
+    assert summary.runs == 1
+    assert summary.median_s == pytest.approx(single.median_s)
+    assert summary.load_s == pytest.approx(single.load_s)
+    assert summary.startup_s == pytest.approx(105.0)
+    assert summary.marginal_usd == pytest.approx(single.marginal_usd)
+    assert summary.fixed_usd == pytest.approx(single.fixed_usd)
+    assert summary.breakeven_assets == single.breakeven_assets
+    assert summary.cost_by_n[1000] == pytest.approx(single.cost_by_n[1000])
+
+
+def test_two_runs_are_summarised_by_the_median_and_keep_the_range():
+    """The figures are the median of the runs, and the range stays visible.
+
+    The two runs of this project are the interesting case: they agree on the
+    marginal cost and disagree on the startup by a factor of four, so a
+    summary that kept only the median would hide the finding.
+    """
+    runs = [
+        _own_run("chui_l40s_2026-11-29.json"),
+        _own_run("chui_l40s_2026-12-02.json"),
+    ]
+    summary = costs.summarize_runs(
+        runs,
+        step="clip",
+        price_per_hour=1.35,
+        api_price_per_asset=0.15,
+    )
+    assert summary.runs == 2
+    # The startup and the load are the medians of the runs.
+    assert summary.startup_s == pytest.approx(264.0)
+    assert summary.load_s == pytest.approx(159.5515)
+    # The median per asset time is the median of every measurement of every
+    # run, which is the statistic the course uses on a single run.
+    assert summary.median_s == pytest.approx(186.676, abs=0.001)
+    # The range says what the cluster did to the numbers.
+    assert summary.ranges["startup_s"] == (105.0, 423.0)
+    assert summary.ranges["load_s"] == (147.566, 171.537)
+    assert summary.ranges["median_s"] == (186.305, 186.781)
+    # And the money follows the median.
+    assert summary.marginal_usd == pytest.approx(186.676 * 1.35 / 3600)
+    assert summary.fixed_usd == pytest.approx((264.0 + 159.5515) * 1.35 / 3600)
+    assert summary.breakeven_assets == 2
+
+
+def test_each_run_keeps_its_own_startup():
+    """One run's startup must not be written over another's.
+
+    The runs on this cluster are four days apart and their startups are 105 s
+    and 423 s. A summary that took the startup of the first run for both
+    would price the cold run as if it were warm.
+    """
+    runs = [
+        _own_run("chui_l40s_2026-11-29.json"),
+        _own_run("chui_l40s_2026-12-02.json"),
+    ]
+    warm = costs.summarize_runs([runs[0]], step="clip", price_per_hour=1.35)
+    cold = costs.summarize_runs([runs[1]], step="clip", price_per_hour=1.35)
+    assert warm.startup_s == pytest.approx(105.0)
+    assert cold.startup_s == pytest.approx(423.0)
+    assert warm.fixed_usd < cold.fixed_usd
+
+
+def test_an_explicit_startup_overrides_every_run():
+    """A startup measured from outside the runs wins over the runs' own."""
+    runs = [
+        _own_run("chui_l40s_2026-11-29.json"),
+        _own_run("chui_l40s_2026-12-02.json"),
+    ]
+    summary = costs.summarize_runs(
+        runs,
+        step="clip",
+        price_per_hour=1.35,
+        startup_s=157.7,
+    )
+    assert summary.startup_s == pytest.approx(157.7)
+
+
+def test_a_startup_per_run_is_accepted():
+    """One startup per run is how the two runs keep their own."""
+    runs = [
+        _own_run("chui_l40s_2026-11-29.json"),
+        _own_run("chui_l40s_2026-12-02.json"),
+    ]
+    summary = costs.summarize_runs(
+        runs,
+        step="clip",
+        price_per_hour=1.35,
+        startup_s=[105.0, 423.0],
+    )
+    assert summary.startup_s == pytest.approx(264.0)
+
+
+def test_a_startup_for_the_wrong_number_of_runs_is_refused():
+    """A silent mismatch would price the runs against the wrong startup."""
+    runs = [
+        _own_run("chui_l40s_2026-11-29.json"),
+        _own_run("chui_l40s_2026-12-02.json"),
+    ]
+    with pytest.raises(ValueError):
+        costs.summarize_runs(
+            runs,
+            step="clip",
+            price_per_hour=1.35,
+            startup_s=[105.0],
+        )
+
+
+def test_summarising_a_step_a_run_does_not_have_is_reported():
+    """The error names the step that is missing and the ones that are there."""
+    runs = [_own_run("chui_l40s_2026-11-29.json")]
+    with pytest.raises(KeyError) as error:
+        costs.summarize_runs(runs, step="nope", price_per_hour=1.35)
+    assert "clip" in str(error.value)
+
+
+def test_summarising_nothing_is_refused():
+    with pytest.raises(ValueError):
+        costs.summarize_runs([], step="clip", price_per_hour=1.35)

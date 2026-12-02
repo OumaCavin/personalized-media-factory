@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import math
 import statistics
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Iterable, Sequence
 
 SECONDS_PER_HOUR = 3600.0
@@ -142,6 +142,139 @@ class StepAnalysis:
             "breakeven_assets": self.breakeven_assets,
             "cost_by_n": {str(n): value for n, value in sorted(self.cost_by_n.items())},
         }
+
+
+@dataclass(frozen=True)
+class RunSummary:
+    """Several runs of the same step, summarised.
+
+    Every quantity is the median of the runs, because that is the statistic
+    the course uses for a per asset time, and because one run is one sample
+    of a quantity the cluster decides. The range is kept beside the median: a
+    startup that moves from 105 s to 423 s between two runs on the same
+    cluster is a fact about the filesystem cache, and a reader has to see it.
+    """
+
+    step: str
+    runs: int
+    median_s: float
+    load_s: float
+    startup_s: float
+    price_per_hour: float
+    marginal_usd: float
+    fixed_usd: float
+    api_price_per_asset: float | None = None
+    breakeven_assets: int | None = None
+    cost_by_n: dict[int, float] = field(default_factory=dict)
+    ranges: dict[str, tuple[float, float]] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "step": self.step,
+            "runs": self.runs,
+            "median_s": self.median_s,
+            "load_s": self.load_s,
+            "startup_s": self.startup_s,
+            "marginal_usd": self.marginal_usd,
+            "fixed_usd": self.fixed_usd,
+            "breakeven_assets": self.breakeven_assets,
+            "cost_by_n": {str(n): value for n, value in sorted(self.cost_by_n.items())},
+            "ranges": {name: list(bounds) for name, bounds in sorted(self.ranges.items())},
+        }
+
+
+def summarize_runs(
+    documents: Sequence[dict[str, Any]],
+    step: str,
+    price_per_hour: float,
+    api_price_per_asset: float | None = None,
+    startup_s: float | Sequence[float] | None = None,
+    n_values: Sequence[int] = (1, 10, 100, 1000),
+) -> RunSummary:
+    """Summarise several runs of the same step.
+
+    The median per asset time is taken over every measurement of every run,
+    which is the same statistic the course uses on a single run. The load and
+    the startup are the medians of the runs, and each of the three keeps its
+    range, so a number that moves between runs is visible as a range rather
+    than as a single figure that happened to be measured once.
+
+    ``startup_s`` is the startup to use: one value for every run, or one
+    value per run. Without it each run reports the startup it measured.
+    """
+    if not documents:
+        raise ValueError("no runs to summarise")
+
+    latencies: list[float] = []
+    loads: list[float] = []
+    startups: list[float] = []
+    medians: list[float] = []
+
+    if isinstance(startup_s, (list, tuple)):
+        if len(startup_s) != len(documents):
+            raise ValueError(
+                f"{len(startup_s)} startups given for {len(documents)} runs"
+            )
+        given = [float(value) for value in startup_s]
+    elif startup_s is not None:
+        given = [float(startup_s)] * len(documents)
+    else:
+        given = []
+
+    for document in documents:
+        steps = document.get("steps") or {}
+        if step not in steps:
+            raise KeyError(
+                f"step {step!r} not found in the run; available steps: "
+                f"{', '.join(sorted(steps)) or 'none'}"
+            )
+        step_data = steps[step]
+        load = step_data.get("load_s")
+        if load is not None:
+            loads.append(float(load))
+        medians.append(step_median_seconds(step_data))
+        latencies.extend(float(value) for value in (step_data.get("latency_s") or {}).values())
+        if given:
+            startups.append(given[len(startups)])
+        else:
+            startups.append(float(document.get("startup_s") or 0.0))
+
+    median_s = (
+        float(statistics.median(latencies)) if latencies else float(statistics.median(medians))
+    )
+    load_median = float(statistics.median(loads)) if loads else 0.0
+    startup_median = float(statistics.median(startups))
+
+    marginal = marginal_cost_usd(price_per_hour, median_s)
+    fixed = fixed_cost_usd(price_per_hour, startup_median, load_median)
+
+    ranges: dict[str, tuple[float, float]] = {}
+    if medians:
+        ranges["median_s"] = (min(medians), max(medians))
+    if loads:
+        ranges["load_s"] = (min(loads), max(loads))
+    if startups:
+        ranges["startup_s"] = (min(startups), max(startups))
+
+    summary = RunSummary(
+        step=step,
+        runs=len(documents),
+        median_s=median_s,
+        load_s=load_median,
+        startup_s=startup_median,
+        price_per_hour=price_per_hour,
+        marginal_usd=marginal,
+        fixed_usd=fixed,
+        api_price_per_asset=api_price_per_asset,
+        ranges=ranges,
+    )
+    if api_price_per_asset is not None:
+        summary = replace(
+            summary, breakeven_assets=breakeven_assets(fixed, marginal, api_price_per_asset)
+        )
+    for n in n_values:
+        summary.cost_by_n[n] = cost_per_asset_usd(fixed, marginal, n)
+    return summary
 
 
 def analyze_step(

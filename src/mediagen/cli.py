@@ -175,16 +175,31 @@ def cmd_plan(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------
 # analyze
 # --------------------------------------------------------------------------
-def _resolve_startup(document: dict[str, Any], args: argparse.Namespace) -> float:
-    """Find the machine startup for this run.
+def _startup_override(args: argparse.Namespace) -> float | None:
+    """A startup measured from outside the runs, if there is one.
 
     A Job cannot see its own startup: the worker is inside the container and
     the Job is outside it. The startup is measured from the Job metadata and
     supplied from outside, either inside the metrics file or in a separate
     startup file. An explicit ``--startup-s`` wins over both.
+
+    This is the override only. A run that has no override uses the startup it
+    measured itself, which matters when several runs are analysed together:
+    one run's startup must not be written over another's.
     """
     if args.startup_s is not None:
         return float(args.startup_s)
+    return None
+
+
+def _resolve_startup(document: dict[str, Any], args: argparse.Namespace) -> float:
+    """Find the machine startup for this run.
+
+    The override wins, then the startup the run measured, then nothing.
+    """
+    override = _startup_override(args)
+    if override is not None:
+        return override
     if document.get("startup_s") is not None:
         return float(document["startup_s"])
     startup_file = Path(args.startup_file)
@@ -193,10 +208,28 @@ def _resolve_startup(document: dict[str, Any], args: argparse.Namespace) -> floa
     return 0.0
 
 
+def _metrics_paths(args: argparse.Namespace) -> list[str]:
+    """The metrics files of the runs to analyse.
+
+    One file is one run. Several files are several runs of the same pipeline,
+    and the analysis takes the median of them, because one run is one sample
+    of a quantity that the cluster decides.
+    """
+    paths = list(args.metrics) if args.metrics else [str(DEFAULT_METRICS)]
+    return paths
+
+
 def _analysis_inputs(
     args: argparse.Namespace,
-) -> tuple[dict[str, Any], float, float, metrics_mod.Provenance, float, dict[str, Any]]:
-    document, provenance = metrics_mod.load_metrics(args.metrics)
+) -> tuple[list[dict[str, Any]], float, float, list[metrics_mod.Provenance], float, dict[str, Any]]:
+    paths = _metrics_paths(args)
+    documents: list[dict[str, Any]] = []
+    provenances: list[metrics_mod.Provenance] = []
+    for path in paths:
+        document, provenance = metrics_mod.load_metrics(path)
+        documents.append(document)
+        provenances.append(provenance)
+    document = documents[0]
     prices = _load_json(Path(args.prices))
     api_prices = _load_json(Path(args.api_prices))
     platform = args.platform or document.get("platform") or H100.platform
@@ -209,28 +242,36 @@ def _analysis_inputs(
         fps=fps,
         resolution=args.resolution,
     )
-    startup = _resolve_startup(document, args)
-    return document, price, api_price, provenance, startup, service
+    startup = [_resolve_startup(document, args) for document in documents]
+    return documents, price, api_price, provenances, startup, service
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
-    document, price, api_price, provenance, startup, service = _analysis_inputs(args)
-    metrics_mod.warn_if_not_own_run(provenance)
+    documents, price, api_price, provenances, startup, service = _analysis_inputs(args)
+    for provenance in provenances:
+        metrics_mod.warn_if_not_own_run(provenance)
+    document = documents[0]
 
-    print(f"metrics : {args.metrics}")
+    paths = _metrics_paths(args)
+    print(f"metrics : {', '.join(paths)}")
+    if len(documents) > 1:
+        print(f"runs    : {len(documents)} (the figures are the median of them)")
     print(f"gpu     : {document.get('gpu')} ({document.get('platform')}, {document.get('region')})")
     print(f"price   : {_fmt_usd(price, 2)} per GPU hour")
     print(f"api     : {_fmt_usd(api_price)} per asset ({service['endpoint_id']})\n")
 
     for step in args.step:
-        analysis = costs.analyze_step(
-            document,
+        analysis = costs.summarize_runs(
+            documents,
             step=step,
             price_per_hour=price,
             api_price_per_asset=api_price,
             startup_s=startup,
         )
         print(f"step: {step}")
+        if len(documents) > 1:
+            for name, bounds in sorted(analysis.ranges.items()):
+                print(f"  {name:18s} : {bounds[0]:.3f} to {bounds[1]:.3f} s across the runs")
         print(f"  load time          : {analysis.load_s:.3f} s")
         print(f"  median per asset   : {analysis.median_s:.3f} s")
         print(f"  marginal cost c    : {_fmt_usd(analysis.marginal_usd)} per asset")
@@ -250,23 +291,43 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------
 # report
 # --------------------------------------------------------------------------
+def _run_name(document: dict[str, Any]) -> str:
+    """The name of a run, as the run itself recorded it."""
+    config = document.get("config") or {}
+    return str(config.get("run_id") or "a run")
+
+
 def cmd_report(args: argparse.Namespace) -> int:
-    document, price, api_price, provenance, startup, service = _analysis_inputs(args)
+    documents, price, api_price, provenances, startup, service = _analysis_inputs(args)
+    for provenance in provenances:
+        metrics_mod.warn_if_not_own_run(provenance)
+    document = documents[0]
     clip_model = str((document.get("config") or {}).get("clip_model") or WAN_I2V.pinned_id)
     profile_key = str((document.get("config") or {}).get("profile") or "")
     if profile_key == "l40s" or document.get("platform") == "gpu-l40s-a":
-        run_shape = (
-            "Batch job. One Slurm job on a shared HPC cluster: one node, one "
-            "L40S, one model load per model, ten generations. The weights are "
-            "already on the shared filesystem, so there is no image to pull"
-        )
+        if len(documents) > 1:
+            count = len(documents)
+            word = {2: "Two", 3: "Three"}.get(count, str(count))
+            run_shape = (
+                f"Batch job. {word} Slurm jobs on a shared HPC cluster, one "
+                "node and one L40S each, one model load per model, ten "
+                "generations per job. The weights are already on the shared "
+                "filesystem, so there is no image to pull"
+            )
+        else:
+            run_shape = (
+                "Batch job. One Slurm job on a shared HPC cluster: one node, "
+                "one L40S, one model load per model, ten generations. The "
+                "weights are already on the shared filesystem, so there is "
+                "no image to pull"
+            )
     else:
         run_shape = (
             "Job. One Nebius Serverless AI Job: one startup, one model load "
             "per model, ten generations"
         )
-    clip = costs.analyze_step(
-        document,
+    clip = costs.summarize_runs(
+        documents,
         step=args.step[0],
         price_per_hour=price,
         api_price_per_asset=api_price,
@@ -278,26 +339,20 @@ def cmd_report(args: argparse.Namespace) -> int:
     available = document.get("steps") or {}
     if "first_frame" not in available and "card" in available:
         pipeline_steps = ["illustration", "card", "clip"]
-    pipeline = costs.analyze_step(
-        document,
-        step=args.step[0],
-        price_per_hour=price,
-        api_price_per_asset=None,
-        startup_s=args.startup_s,
-    )
     pipeline_marginal = 0.0
     pipeline_fixed = 0.0
     pipeline_seconds = 0.0
     for name in pipeline_steps:
         if name not in (document.get("steps") or {}):
             continue
-        step_analysis = costs.analyze_step(
-            document,
+        # The startup belongs to the first stage of the run and to no other.
+        first = name == pipeline_steps[0]
+        step_analysis = costs.summarize_runs(
+            documents,
             step=name,
             price_per_hour=price,
             api_price_per_asset=None,
-            startup_s=startup if name == pipeline_steps[0] else 0.0,
-            include_startup_in_fixed=(name == pipeline_steps[0]),
+            startup_s=startup if first else [0.0] * len(documents),
         )
         pipeline_marginal += step_analysis.marginal_usd
         pipeline_fixed += step_analysis.fixed_usd
@@ -309,11 +364,19 @@ def cmd_report(args: argparse.Namespace) -> int:
     # every time it is regenerated, so two machines that run the same report on
     # the same metrics file get two different files and a diff that says
     # nothing about the answers.
+    # With several runs, the dates of all of them are named, so a reader
+    # can see which measurements the median is a median of.
+    dates = sorted({item.measured_at for item in provenances})
+    when = " and ".join(dates)
+    sources = sorted({item.source for item in provenances})
+    source = sources[0] if len(sources) == 1 else " and ".join(sources)
+    people = sorted({item.measured_by for item in provenances})
+    who = people[0] if len(people) == 1 else " and ".join(people)
     print(
-        f"Generated by `mediagen report` from the run measured on "
-        f"{provenance.measured_at}. "
-        f"Provenance of the measurements: `{provenance.source}` "
-        f"({provenance.measured_by}, {provenance.measured_at}).\n"
+        f"Generated by `mediagen report` from the "
+        f"run{'s' if len(dates) > 1 else ''} measured on {when}. "
+        f"Provenance of the measurements: `{source}` "
+        f"({who}, {when}).\n"
     )
     print(
         "The course homework instructions and the submission form ask for "
@@ -348,6 +411,43 @@ def cmd_report(args: argparse.Namespace) -> int:
         f"{breakeven if breakeven else 'never (0)'} assets per run |"
     )
     print()
+    if len(documents) > 1:
+        print("### The runs behind the figures\n")
+        print(
+            f"The figures are the median of {len(documents)} runs of the same "
+            "pipeline on the cluster. The range says how much the cluster moves "
+            "them, and the ten clips of the two runs are byte for byte the same, "
+            "because the seeds are fixed: the difference is entirely in how long "
+            "the machine took to start and to load the weights.\n"
+        )
+        print("| Quantity | " + " | ".join(_run_name(d) for d in documents) + " | Median | Range |")
+        print("| --- | " + " | ".join("---:" for _ in documents) + " | ---: | --- |")
+        for label, values, median in (
+            ("Startup", [s for s in startup], clip.startup_s),
+            (
+                "Load of the clip model",
+                [
+                    float(((d.get("steps") or {})[args.step[0]] or {}).get("load_s") or 0.0)
+                    for d in documents
+                ],
+                clip.load_s,
+            ),
+            (
+                "Median clip",
+                [
+                    costs.step_median_seconds((d.get("steps") or {})[args.step[0]])
+                    for d in documents
+                ],
+                clip.median_s,
+            ),
+        ):
+            low, high = min(values), max(values)
+            print(
+                f"| {label} | "
+                + " | ".join(f"{value:.3f} s" for value in values)
+                + f" | {median:.3f} s | {low:.3f} to {high:.3f} s |"
+            )
+        print()
     print("### Cost of one asset\n")
     print("| N assets per run | Cost per asset |")
     print("| ---: | ---: |")
@@ -606,7 +706,14 @@ def build_parser() -> argparse.ArgumentParser:
         ("report", "print the homework answers"),
     ):
         command = sub.add_parser(name, help=help_text)
-        command.add_argument("--metrics", default=str(DEFAULT_METRICS))
+        # More than one metrics file means more than one run of the same
+        # pipeline, and the analysis takes the median of them.
+        command.add_argument(
+            "--metrics",
+            action="append",
+            default=None,
+            help="a metrics file; give it once per run to analyse them together",
+        )
         command.add_argument("--prices", default=str(DEFAULT_PRICES))
         command.add_argument("--api-prices", default=str(DEFAULT_API_PRICES))
         # The platform defaults to the one the run was recorded on, because
