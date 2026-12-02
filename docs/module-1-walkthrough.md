@@ -269,8 +269,12 @@ python -m mediagen compare --runs ...      # the same step on several GPUs
 ./scripts/analyze.sh                       # regenerate the generated answers file
 ```
 
-Each of these takes a `--metrics` path. Point them at your own metrics file
-and the whole document set is re-derived from your run.
+Each of these takes a `--metrics` path, and the three commands point at
+exactly the file you name, so the whole document set is re-derived from your
+run. The script is the exception: its `--metrics` adds a run to the runs
+already in the repository, because the answers are the median of them. Set
+`METRICS=<your file>` to replace that set instead, which is what a run on a
+different GPU or a different model needs.
 
 The three quantities to be able to explain are the marginal cost `c` (the
 price of one more asset), the fixed cost `F` (the startup and the weight
