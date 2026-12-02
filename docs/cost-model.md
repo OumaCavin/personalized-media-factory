@@ -280,10 +280,11 @@ What a run actually cost is in Billing to Usage. The gaps are:
 - **The warm up.** The first asset of each model is several times slower than
   the rest. It is paid once per run, and it is one reason the median is the
   right statistic for the per asset time.
-- **The wait for a node.** The own run waited 4 hours and 39 minutes for its
-  node. It is not billed as GPU time and it is not in the fixed cost, but it
-  is in the schedule, and it is why a batch of ten is worth more than ten
-  single assets.
+- **The wait for a node.** The own runs waited 4 hours and 39 minutes and 44
+  hours and 45 minutes for their nodes. Neither wait is billed as GPU time
+  and neither is in the fixed cost, but both are in the schedule, and they
+  are why a batch of ten is worth more than ten single assets, and why the
+  form is worth filling in before the job is submitted.
 - **The cache.** The second own run started with a cold filesystem cache, and
   its startup was four times the first one's. Nothing about the model, the
   code or the records changed, and the ten clips came out byte for byte the

@@ -294,6 +294,46 @@ def test_the_documents_quote_both_runs():
         assert "159.552" in text, f"{path.name} does not quote the median load"
 
 
+def test_the_queue_wait_of_both_runs_is_quoted():
+    """The wait is in the schedule even though it is not in the cost.
+
+    The second run waited six times as long as the first, so a document
+    that quotes only the warm run's wait understates the schedule by two
+    days.
+    """
+    for path in (HOMEWORK, COST_MODEL, WALKTHROUGH):
+        # The prose wraps, so the phrase is looked for with the line breaks
+        # collapsed. Otherwise a rewrap would break the test for no reason.
+        text = " ".join(path.read_text(encoding="utf-8").split())
+        assert "44 hours and 45 minutes" in text, path.name
+        assert "4 hours and 39 minutes" in text, path.name
+
+
+def test_the_wait_of_the_second_run_is_derived_from_the_accounting_file():
+    """The 44 hours and 45 minutes is arithmetic on the raw record.
+
+    The record the cluster kept is in the repository, so the wait is
+    computed from it rather than typed into the prose.
+    """
+    import re
+    from datetime import datetime
+
+    sacct = (
+        REPO_ROOT / "data" / "own_runs" / "raw" / "sacct_63600.txt"
+    ).read_text(encoding="utf-8")
+    row = next(line for line in sacct.splitlines() if line.startswith("63600 "))
+    stamps = re.findall(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", row)
+    submit, start, end = (datetime.fromisoformat(stamp) for stamp in stamps)
+    wait = int((start - submit).total_seconds())
+    elapsed = int((end - start).total_seconds())
+    assert wait == 161101
+    assert elapsed == 2556
+
+    own = (REPO_ROOT / "data" / "own_runs" / "README.md").read_text(encoding="utf-8")
+    assert str(wait) in own, "the own run README does not quote the wait"
+    assert str(elapsed) in own, "the own run README does not quote the elapsed time"
+
+
 def test_the_committed_answers_are_what_the_engine_generates():
     """The generated file has to be exactly what the engine produces.
 

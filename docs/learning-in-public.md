@@ -56,8 +56,9 @@ what your job costs.
 
 The same ten origins cost $2.59 on a serverless H100. These cost $0.83 on
 the warm run and $0.96 on the cold one, on a card that is more than three
-times cheaper per hour, and they waited 4 hours and 39 minutes for a node,
-which is not billed and is not in the cost.
+times cheaper per hour. The first waited 4 hours and 39 minutes for a node
+and the second waited 44 hours and 45 minutes, and neither wait is billed
+and neither is in the cost.
 
 Code, the measurements and the full cost model:
 https://github.com/OumaCavin/personalized-media-factory
@@ -110,9 +111,11 @@ https://github.com/OumaCavin/personalized-media-factory
   environment from the shared filesystem with a cold cache. The ten clips
   were byte for byte identical, and the marginal cost moved by 0.26%, so the
   whole difference was in the machine and none of it in the work.
-- **The wait is not the cost.** 4 hours and 39 minutes queued for a node. It
-  is not billed, it is not in `F`, and it is the reason a batch of ten is
-  worth more than ten single assets.
+- **The wait is not the cost.** The first run queued for 4 hours and 39
+  minutes and the second for 44 hours and 45 minutes. Neither is billed,
+  neither is in `F`, and both are the reason a batch of ten is worth more
+  than ten single assets, and the reason the form is worth filling in
+  before the job is submitted.
 - **The memory is the limit, not the card.** The clip model peaks at 27.89 GB
   of VRAM, but the worker holds the weights in RAM first, and the job peaked
   at 47.54 GiB of the 64 GB it asked for. An allocation of 48 GB would have

@@ -282,10 +282,11 @@ GPU. Roughly 20% of the cluster run is the two model loads and the startup,
 making the model faster.
 
 The 2,216 s is what the cluster's accounting says the job held the node for,
-and the 2,556 s is what the second run held it for. That run also waited, and
-the wait is not in the cost, because waiting for a node is not using one. It
-is in the schedule, and it is the reason the ten origins are worth doing in
-one job rather than one at a time.
+and the 2,556 s is what the second run held it for. The first job waited 4
+hours and 39 minutes for its node and the second one waited 44 hours and 45
+minutes, and neither wait is in the cost, because waiting for a node is not
+using one. Both are in the schedule, and they are the reason the ten origins
+are worth doing in one job rather than one at a time.
 
 On Nebius the price moves, because a preemptible GPU is priced by the
 market. On a shared cluster it does not: the card is a fixed cost per hour,

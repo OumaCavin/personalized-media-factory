@@ -824,12 +824,27 @@ The batch job now asks `sacct` for the submit time when its own metadata has
 none, so a later run reports the wait without anyone having to go and look.
 The run of 2 December 2026 was made before that fix was in the checkout it
 ran, so its log says the wait cannot be reported; the accounting database
-still has it, and `sacct -j 63600` gives the same line.
+still has it. It waited **44 hours and 45 minutes**: submitted on the Monday
+evening, started on the Wednesday afternoon, against 4 hours and 39 minutes
+for the first run. The sixfold difference is the queue of a shared cluster
+over two days, and it is the strongest argument in this document for
+submitting early.
 
 The same record says what the job actually held: 16 CPUs, one L40S, 64 GB of
 memory and one node, for 36 minutes and 56 seconds on the first run and 42
 minutes and 36 seconds on the second, with a peak resident memory of
-**47.54 GiB**, which is 74% of the memory it asked for. The card has
+**47.54 GiB** on the first and 47.51 GiB on the second, which is 74% of the
+memory they asked for.
+
+The two records do not agree on the wall clock, and the difference is three
+hours. Job 63500 logged its own start at 16:04:52, which is exactly what
+`sacct` reports. Job 63600 logged 13:52:24, because the node it landed on
+reports UTC while the accounting database reports the cluster's local time.
+Neither measurement is wrong and neither is affected, because the startup of
+a run is a difference inside one job, 13:52:24 to 13:59:27 for the 423 s the
+worker reported, and the wait of a run is a difference inside `sacct`. What
+would be wrong is subtracting a timestamp of one source from a timestamp of
+the other, which would be wrong by three hours. The card has
 48 GB of VRAM and the clip model peaks at 27.89 GB of it, but the worker also
 holds the weights in RAM before it moves them onto the card, so an allocation
 of 48 GB would have failed. The CPU time is 2,274 seconds of the 35,456 CPU
