@@ -33,8 +33,8 @@ The run: Wan2.2 image-to-video on one NVIDIA L40S, as a single Slurm job on a
 national HPC cluster. One startup, one model load, ten animations, and the job
 releases the node when it is done.
 
-  186.3 s  median generation time per asset
-  $0.0699  marginal compute cost per asset
+  186.7 s  median generation time per asset
+  $0.0700  marginal compute cost per asset
   $0.15    what fal.ai charges per call for the same model
   2        assets per run before self hosting beats the API
 
@@ -42,12 +42,22 @@ The part I did not expect: the breakeven is decided by the fixed cost, not the
 marginal one, and on a shared cluster the fixed cost is almost nothing. There
 is no 126 GB weight download when the weights are already on the filesystem.
 What is left is the load of the model into GPU memory, and the course does not
-publish that number for this model on this card, so I measured it: 147.6 s.
-That one measurement is what turns a range into "2 assets per run".
+publish that number for this model on this card, so I measured it: 147.6 s
+on the first run and 171.5 s on the second. That one measurement is what turns
+a range into "2 assets per run".
 
-The same ten origins cost $2.59 on a serverless H100. This one cost $0.83, on
-a card that is more than three times cheaper per hour, and it waited 4 hours
-and 39 minutes for its node, which is not billed and is not in the cost.
+I ran it twice, four days apart, and that turned into the finding I did not
+expect at all. The ten clips came out byte for byte identical, because the
+seeds are fixed. The cost of an asset moved by 0.26%. The cost of the run
+moved by a factor of two: the second job read the environment from the shared
+filesystem with a cold cache, so it spent 423 s starting up against 105 s. On
+a shared cluster, what the machine did before your job arrived is part of
+what your job costs.
+
+The same ten origins cost $2.59 on a serverless H100. These cost $0.83 on
+the warm run and $0.96 on the cold one, on a card that is more than three
+times cheaper per hour, and they waited 4 hours and 39 minutes for a node,
+which is not billed and is not in the cost.
 
 Code, the measurements and the full cost model:
 https://github.com/OumaCavin/personalized-media-factory
@@ -63,11 +73,12 @@ Module 1 of Production AI Agents for Generative Media is done.
 Ten Kenyan coffee origins, ten animated origin cards, one Slurm job on one
 NVIDIA L40S on a national HPC cluster.
 
-186.3 s per card. $0.0699 each in marginal compute. A per-call API charges
+186.7 s per card. $0.0700 each in marginal compute. A per-call API charges
 $0.15 for the same model, so self hosting pays off from 2 cards per run.
 
 The fixed cost decides that number, not the marginal one, and the course does
-not publish the model load time for this card, so I measured it: 147.6 s.
+not publish the model load time for this card, so I measured it: 147.6 s and
+171.5 s in two runs.
 
 https://github.com/OumaCavin/personalized-media-factory
 
@@ -79,7 +90,7 @@ https://github.com/OumaCavin/personalized-media-factory
 ```text
 Module 1 done. Built "Living Origin Cards": an illustration plus a 5 second
 loop per Kenyan coffee origin, Wan2.2 image-to-video on one NVIDIA L40S as a
-Slurm job on a shared HPC cluster. 186.3 s per asset, $0.0699 marginal cost,
+Slurm job on a shared HPC cluster. 186.7 s per asset, $0.0700 marginal cost,
 $0.15 for the same model per call on fal.ai, so self hosting breaks even at 2
 cards per run. Cost model and code:
 https://github.com/OumaCavin/personalized-media-factory
@@ -87,12 +98,18 @@ https://github.com/OumaCavin/personalized-media-factory
 
 ## Details you may want to pull out, one per post
 
-- **The load time is the answer.** 147.566 s to load the clip model into GPU
-  memory on an L40S. The course publishes a time per clip for this card and
-  not the load, and the load is what the breakeven turns on.
-- **The fixed cost nearly disappears on a shared cluster.** 252.566 s of fixed
-  time against 1,203.7 s on Nebius, because the weights are already on the
+- **The load time is the answer.** 147.566 s and 171.537 s to load the clip
+  model into GPU memory on an L40S, in two runs four days apart. The course
+  publishes a time per clip for this card and not the load, and the load is
+  what the breakeven turns on.
+- **The fixed cost nearly disappears on a shared cluster.** 424 s of fixed time
+  against 1,203.7 s on Nebius, because the weights are already on the
   filesystem and there is no machine to start.
+- **The cache is part of the cost.** The second run spent 423 s starting up
+  against the 105 s of the first, because importing torch read the
+  environment from the shared filesystem with a cold cache. The ten clips
+  were byte for byte identical, and the marginal cost moved by 0.26%, so the
+  whole difference was in the machine and none of it in the work.
 - **The wait is not the cost.** 4 hours and 39 minutes queued for a node. It
   is not billed, it is not in `F`, and it is the reason a batch of ten is
   worth more than ten single assets.

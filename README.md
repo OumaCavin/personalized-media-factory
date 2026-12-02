@@ -37,21 +37,23 @@ call?"**
 
 ## Results at a glance
 
-This repository's own run: ten origins, one NVIDIA L40S, one Slurm job on a
-shared HPC cluster. The times are measured. The dollar figures use Nebius's
-published rate for the same card, because a shared cluster has no price list
-of its own.
+This repository's own runs: ten origins, one NVIDIA L40S, one Slurm job on a
+shared HPC cluster, made twice four days apart. The times are measured, and
+the figures are the median of the two runs, because one run is one sample of
+a quantity the cluster decides. The dollar figures use Nebius's published
+rate for the same card, because a shared cluster has no price list of its
+own.
 
 | | |
 | --- | --- |
 | Model | Wan2.2-TI2V-5B (image to video), fed by a Sana illustration |
-| Run on | One Slurm job, one NVIDIA L40S 48 GB, node `hpc-icolo-11` |
-| Median generation time per asset | **186.3 s** for the clip, 187.8 s for the whole card |
-| Marginal compute cost per asset, `c` | **$0.0699** at $1.35/GPU-hour |
-| Fixed cost per run, `F` | **$0.0947** (105 s startup + 147.6 s of model load) |
+| Run on | Two Slurm jobs, one NVIDIA L40S 48 GB each, nodes `hpc-icolo-11` and `hpc-icolo-01` |
+| Median generation time per asset | **186.7 s** for the clip, 188.2 s for the whole card |
+| Marginal compute cost per asset, `c` | **$0.0700** at $1.35/GPU-hour |
+| Fixed cost per run, `F` | **$0.1588** (264 s startup + 159.6 s of model load) |
 | Per call API compared | **fal.ai**, same model, **$0.15** per clip |
 | Self host breakeven | **2 assets per run** |
-| The ten origins | **$0.83**, against $2.59 for the same ten on a serverless H100 |
+| The ten origins | **$0.83** on the warm run and **$0.96** on the cold one, against $2.59 for the same ten on a serverless H100 |
 
 The ten frames that were animated are in the repository, so the run can be
 looked at rather than taken on trust:
@@ -62,8 +64,20 @@ The course's published H100 run is kept beside it in `data/reference_runs/` and
 in [docs/cost-model.md](docs/cost-model.md), because the comparison is the
 point: the H100 path is faster per clip and more than three times the price
 per hour, and the shared cluster still wins because there is no 126 GB weight
-download to pay for. The load time of 147.6 s is the number the course does
-not publish for this model on this card, and this run measured it.
+download to pay for. The load time is the number the course does not publish
+for this model on this card, and the two runs measured it: 147.6 s and
+171.5 s.
+
+What the two runs show is worth more than either of them alone. The ten clips
+are byte for byte identical, because the seeds are fixed, and the marginal
+cost moved by 0.26% between the runs, while the startup moved from 105 s to
+423 s because the second run read the environment from the shared filesystem
+with a cold cache. The 186.7 s above is the median of the twenty
+measurements of the two runs, which is the same statistic the course uses on
+a single run. The load of the clip model into GPU memory was 147.566 s
+and 171.537 s, a median of 159.552 s. **On a shared cluster the cost of a run
+is decided by how warm the filesystem cache is, and the cost of an asset is
+not.**
 
 A spot price is a moving target: the H100 in eu-north1 was $0.79 per GPU hour
 at 04:11 UTC on 23 November 2026 and $2.37 at 20:57 UTC the same day, and the
@@ -101,7 +115,7 @@ data/origins.csv
   |                                           |
   |  1. illustration  Sana        512x512    |  GPU   ~1.3 s each
   |  2. first frame   Pillow      832x480    |  CPU   ~0.2 s each
-  |  3. clip          Wan2.2 I2V  832x480    |  GPU  186.3 s each
+  |  3. clip          Wan2.2 I2V  832x480    |  GPU  186.7 s each
   |           121 frames at 24 fps = 5.04 s   |
   +-------------------------------------------+
         |
@@ -136,7 +150,7 @@ scripts/                build the image, run the Job, re-derive the numbers
   run_pipeline_chui.sh  the KENET CHUI cluster batch job
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  92 tests, including cross checks against published results
+tests/                  153 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
@@ -195,12 +209,13 @@ changes, because Wan2.2-I2V-A14B asks for 80 GB of VRAM and a KENET L40S has
 L40S at 157.49 s per clip and a 27.89 GB peak. fal.ai sells that same model
 at $0.15 per video, so the comparison stays like for like.
 
-This repository's own run on that cluster is in `data/own_runs/`. It measured
-the clip at 186.305 s, the load of the clip model into GPU memory at 147.566
-s and the startup at 105 s, which are the numbers the answers are built from.
-The file the job wrote is kept byte for byte next to it in
-`data/own_runs/raw/`, and the two differences between it and the analysis
-input are documented in `data/own_runs/README.md`.
+This repository's own runs on that cluster are in `data/own_runs/`. They
+measured the clip at 186.305 s and 186.781 s, the load of the clip model into
+GPU memory at 147.566 s and 171.537 s and the startup at 105 s and 423 s, and
+the answers are built from the medians of those. The file each job wrote is
+kept byte for byte next to its analysis input in `data/own_runs/raw/`, and
+the differences between the two are documented in
+`data/own_runs/README.md`.
 
 The run also made the assets, and they are in the repository too. These are
 the ten frames it animated, one per origin:

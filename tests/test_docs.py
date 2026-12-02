@@ -9,6 +9,7 @@ document does not.
 from __future__ import annotations
 
 import json
+import statistics
 from pathlib import Path
 
 import pytest
@@ -35,33 +36,51 @@ L40S_PRICE_PER_HOUR = 1.35
 L40S_STARTUP_S = 105.0
 L40S_API_PRICE = 0.15
 
-#: The wall clock of job 63500, the job that did the work, from the job
-#: starting to the last clip being written. It is the run time the cost of
-#: the run is based on.
-RUN_WALL_CLOCK_S = 2215.0
+#: The wall clock each run held the node for, from the Slurm logs of job
+#: 63500 and job 63600.
+RUN_WALL_CLOCK_S = (2216.0, 2556.0)
+
+#: The runs this project made on the cluster, in the order they were made.
+OWN_RUNS = (
+    REPO_ROOT / "data" / "own_runs" / "chui_l40s_2026-11-29.json",
+    REPO_ROOT / "data" / "own_runs" / "chui_l40s_2026-12-02.json",
+)
 
 
 @pytest.fixture(scope="module")
 def own_run():
+    """The first run, the one whose assets are in the repository."""
     document, provenance = metrics_mod.load_metrics(OWN_RUN)
     assert provenance.is_own_run, "the own run is not marked as one"
     return document
 
 
 @pytest.fixture(scope="module")
-def clip(own_run):
-    """The own run, priced the way it was priced.
+def own_runs():
+    """Every run this project made on the cluster."""
+    documents = []
+    for path in OWN_RUNS:
+        document, provenance = metrics_mod.load_metrics(path)
+        assert provenance.is_own_run, "an own run is not marked as one"
+        documents.append(document)
+    return documents
 
-    The clip median, the load time and the startup all come from the run
-    that was made on the cluster, and the price is the L40S on demand rate
-    from the price snapshot.
+
+@pytest.fixture(scope="module")
+def clip(own_runs):
+    """The own runs, priced the way they were priced.
+
+    The figures are the median of the runs, because one run is one sample of
+    a quantity the cluster decides: the startup of the first run was 105 s
+    and of the second 423 s, on a cold filesystem cache. The price is the
+    L40S on demand rate from the price snapshot.
     """
-    return costs.analyze_step(
-        own_run,
+    return costs.summarize_runs(
+        own_runs,
         step="clip",
         price_per_hour=L40S_PRICE_PER_HOUR,
         api_price_per_asset=L40S_API_PRICE,
-        startup_s=L40S_STARTUP_S,
+        startup_s=[float(document["startup_s"]) for document in own_runs],
         n_values=(1, 10, 100, 1000),
     )
 
@@ -183,21 +202,35 @@ def test_the_raw_artefact_is_hashed_in_the_readme():
     assert digest in readme
 
 
-def test_the_fixed_share_of_the_cluster_run_is_quoted_correctly(own_run):
+def test_the_fixed_share_of_the_cluster_run_is_quoted_correctly(own_runs):
     """The share of the run that is fixed is a number, not an impression.
 
-    It is the startup plus the two model loads against the wall clock of the
-    job that did the work, 2,215 s from the job starting to the last clip
-    being written.
+    It is the startup plus the two model loads, as the median of the runs,
+    against the wall clock the job held the node for.
     """
-    fixed_s = (
-        own_run["startup_s"]
-        + own_run["steps"]["illustration"]["load_s"]
-        + own_run["steps"]["clip"]["load_s"]
+    fixed_s = statistics.median(
+        float(document["startup_s"])
+        + float(document["steps"]["illustration"]["load_s"])
+        + float(document["steps"]["clip"]["load_s"])
+        for document in own_runs
     )
-    share = round(100 * fixed_s / RUN_WALL_CLOCK_S)
-    assert share == 14
+    wall_clock = statistics.median(RUN_WALL_CLOCK_S)
+    share = round(100 * fixed_s / wall_clock)
+    assert share == 20
     assert f"{share}% of the cluster run" in HOMEWORK.read_text(encoding="utf-8")
+
+
+def test_the_two_runs_produced_the_same_clips(own_runs):
+    """The pipeline is deterministic, and that is worth knowing.
+
+    The seeds are fixed and the model is the same, so the ten clips of the
+    second run are byte for byte the clips of the first. It means the two
+    runs differ only in how long the machine took to start and to load the
+    weights, and the cost of an asset is the one quantity that does not move.
+    """
+    first, second = own_runs
+    assert first["assets"] == second["assets"]
+    assert len(first["assets"]) == 10
 
 
 def test_the_committed_clip_is_the_one_the_run_recorded(own_run):
@@ -240,6 +273,27 @@ def test_the_contact_sheet_holds_the_ten_origins():
         assert "contact-sheet.png" in document.read_text(encoding="utf-8")
 
 
+def test_the_documents_quote_both_runs():
+    """Two runs are two numbers, and the documents have to show both.
+
+    The answers are the median of the two runs, so a reader has to be able
+    to see what the median is a median of. A document that quotes only the
+    warm run would make the cold one invisible, and the cold one is the
+    interesting one.
+    """
+    for path in (
+        HOMEWORK,
+        COST_MODEL,
+        README,
+        WALKTHROUGH,
+        REPO_ROOT / "data" / "own_runs" / "README.md",
+    ):
+        text = path.read_text(encoding="utf-8")
+        assert "423" in text, f"{path.name} does not quote the cold startup"
+        assert "186.781" in text, f"{path.name} does not quote the second run"
+        assert "159.552" in text, f"{path.name} does not quote the median load"
+
+
 def test_the_committed_answers_are_what_the_engine_generates():
     """The generated file has to be exactly what the engine produces.
 
@@ -253,7 +307,17 @@ def test_the_committed_answers_are_what_the_engine_generates():
     import sys
 
     result = subprocess.run(
-        [sys.executable, "-m", "mediagen", "report", "--metrics", str(OWN_RUN)],
+        [
+            sys.executable,
+            "-m",
+            "mediagen",
+            "report",
+            *[
+                argument
+                for path in OWN_RUNS
+                for argument in ("--metrics", str(path))
+            ],
+        ],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
@@ -366,20 +430,21 @@ def test_documented_prices_match_the_price_snapshot():
 
 
 @pytest.fixture(scope="module")
-def l40s_clip(own_run):
+def l40s_clip(own_runs):
     """The 48 GB path, at the L40S on demand price.
 
     The load time used to be unknown, because the course publishes no load
     time for this model on this card, and the breakeven was a range rather
-    than a number. The own run measured it, so the same fixture that checks
-    the marginal cost now checks the real one.
+    than a number. The own runs measured it, so the same fixture that checks
+    the marginal cost now checks the real one, and it checks the median of
+    the two runs rather than one of them.
     """
-    return costs.analyze_step(
-        own_run,
+    return costs.summarize_runs(
+        own_runs,
         step="clip",
         price_per_hour=L40S_PRICE_PER_HOUR,
         api_price_per_asset=L40S_API_PRICE,
-        startup_s=L40S_STARTUP_S,
+        startup_s=[float(document["startup_s"]) for document in own_runs],
     )
 
 

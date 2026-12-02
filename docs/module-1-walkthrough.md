@@ -434,22 +434,32 @@ measured it on an L40S and published the numbers:
 | Time per clip | 157.49 s at 832x480, 121 frames, 50 steps |
 | Length of the clip | 5 s at 24 fps |
 
-This run measured it too, and the numbers are the ones the analysis uses:
+This project measured it twice, and the numbers are the ones the analysis
+uses: the median of the two runs, with the range beside it.
 
-| Measurement | This run on hpc-icolo-11 |
-| --- | ---: |
-| Startup, job started to worker launched | 105 s |
-| Load of the Sana illustration model | 62.406 s |
-| Load of the clip model into GPU memory | 147.566 s |
-| Median clip | 186.305 s |
-| Median illustration | 1.310 s |
-| Median first frame | 0.175 s |
+| Measurement | Median of two runs | Run 1, `hpc-icolo-11` | Run 2, `hpc-icolo-01` |
+| --- | ---: | ---: | ---: |
+| Startup, job started to worker launched | 264 s | 105 s | 423 s |
+| Load of the Sana illustration model | 60.322 s | 62.406 s | 58.237 s |
+| Load of the clip model into GPU memory | 159.552 s | 147.566 s | 171.537 s |
+| Median clip | 186.7 s | 186.305 s | 186.781 s |
+| Median illustration | 1.33 s | 1.310 s | 1.355 s |
+| Median first frame | 0.18 s | 0.175 s | 0.177 s |
 
-The clip is slower here than the course's published median, 186.305 s
-against 157.49 s, and the load of the clip model into GPU memory is a number
-the course does not publish at all. That load is what the breakeven turns
-on, and it is why the fixed part of the run matters even though there is no
+The clip is slower here than the course's published median, 186.7 s against
+157.49 s, and the load of the clip model into GPU memory is a number the
+course does not publish at all. That load is what the breakeven turns on,
+and it is why the fixed part of the run matters even though there is no
 weight download and no machine to start.
+
+The two runs are four days apart and on two different nodes, and they agree
+on the marginal cost to within 0.26% while disagreeing on the startup by a
+factor of four. The reason is in the log of the second run: importing torch
+took 373 s against 27 s in the first, because the environment was read from
+the shared filesystem with a cold cache, and the five checkpoint shards of
+the clip model took 123 s against 99 s. The ten clips of the two runs are
+byte for byte the same, because the seeds are fixed, so all of the
+difference is in the machine and none of it is in the work.
 
 #### The startup is the number that is easiest to get wrong
 
@@ -471,6 +481,12 @@ byte for byte next to it in `data/own_runs/raw/`, with the difference
 documented. And the worker now keeps the startup of the job that produced the
 measurements when a later job only finds the work done, which
 `tests/test_worker.py` holds in place.
+
+The startup is also the number that moves the most between runs, and the
+second run is the proof: 423 s against 105 s, on another node, four days
+later. Nothing about the pipeline changed. What changed is whether the
+filesystem cache was warm when the job started, and on a shared cluster
+that is the single biggest thing that decides what a run costs.
 
 The run is recorded with the preset `1gpu-8vcpu-32gb` and the billing
 `on-cluster`. The preset names the Nebius platform the card belongs to, which
@@ -782,8 +798,8 @@ across the stages, so after the last stage it describes the whole run.
 
 | Number | Nebius Job on an H100 | KENET Slurm job on an L40S |
 | --- | --- | --- |
-| Startup | 157.7 s: the machine starts and the container pulls the image | A few seconds: the weights are already on the filesystem |
-| Weight download | 1,046 s for the clip model | None: the weights were fetched on the login node |
+| Startup | 157.7 s: the machine starts and the container pulls the image | 105 s and 423 s: there is no image to pull, so what is left is reading the environment off the shared filesystem |
+| Weight download | 1,046 s for the clip model | None: the weights were fetched on the login node. The 147.6 s and 171.5 s of load are the weights being read into GPU memory, not a download |
 | Cost basis | The Nebius rate for an H100 | The Nebius rate for a comparable GPU, an L40S |
 
 The course asks for a run on someone else's GPU to be costed at the rate of a
@@ -806,10 +822,14 @@ sacct -j <jobid> --format=JobID,Partition,AllocTRES%40,Elapsed,Submit,Start,End,
 
 The batch job now asks `sacct` for the submit time when its own metadata has
 none, so a later run reports the wait without anyone having to go and look.
+The run of 2 December 2026 was made before that fix was in the checkout it
+ran, so its log says the wait cannot be reported; the accounting database
+still has it, and `sacct -j 63600` gives the same line.
 
 The same record says what the job actually held: 16 CPUs, one L40S, 64 GB of
-memory and one node, for 36 minutes and 56 seconds, with a peak resident
-memory of **47.54 GiB**, which is 74% of the memory it asked for. The card has
+memory and one node, for 36 minutes and 56 seconds on the first run and 42
+minutes and 36 seconds on the second, with a peak resident memory of
+**47.54 GiB**, which is 74% of the memory it asked for. The card has
 48 GB of VRAM and the clip model peaks at 27.89 GB of it, but the worker also
 holds the weights in RAM before it moves them onto the card, so an allocation
 of 48 GB would have failed. The CPU time is 2,274 seconds of the 35,456 CPU
@@ -818,11 +838,15 @@ sixteen cores are there to feed it.
 
 ### Running it again, and why a week is worth it
 
-The one number in the answers that is a single measurement rather than a
-median is the load of the clip model into GPU memory, 147.566 s. It is the
-input the breakeven turns on, and a single run puts a single number at the
-centre of the whole answer. Three runs on the same node turn it into a median
-with a range around it.
+Two runs of the same pipeline, four days apart, are what the answers are
+built from, and the second one is worth more than the first. The marginal
+cost of an asset moved by 0.26% between them, so it is settled. The startup
+moved by a factor of four, so it was never a single number at all, and the
+answers now carry the median and the range beside it.
+
+A third run tightens the range around the fixed cost, which is the part the
+breakeven turns on, and it costs nothing but the queue wait. Nothing about
+the pipeline has to change to run it again.
 
 The run directory is named after the date, so a later run lands beside the
 first one rather than over it, and the first run keeps its measurements:
@@ -836,16 +860,17 @@ sbatch scripts/run_pipeline_chui.sh
 Two things to know before you submit the numbers. The queue wait was four
 hours and thirty-nine minutes for the run of 29 November, so a job started on
 Monday may not start until Tuesday: submit early, and leave room for the
-wait. And the job now takes its queue time from the accounting database, so
-the log of the later run states the wait instead of saying that it cannot be
-reported.
+wait. And the job takes its queue time from the accounting database, so a run
+made with the current checkout states the wait in its log instead of saying
+that it cannot be reported. The run of 2 December was made before that fix
+was in its checkout, so it has to be read out of `sacct` by hand.
 
 To see two runs side by side, the comparison command takes both of them:
 
 ```bash
 python -m mediagen compare --price-per-hour 1.35 --api-price 0.15 \
   --runs l40s-2026-11-29=data/own_runs/chui_l40s_2026-11-29.json \
-  --runs l40s-2026-12-01=data/own_runs/chui_l40s_2026-12-01.json
+  --runs l40s-2026-12-02=data/own_runs/chui_l40s_2026-12-02.json
 ```
 
 Each run reads its own startup from its own metrics file, so the two are

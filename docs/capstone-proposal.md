@@ -112,10 +112,10 @@ generative speedup in the pipeline combined.
   cost of that stage falls by more than half and the batch drops below $2.50.
   That model now exists and is wired up: Wan2.2-TI2V-5B, 5B parameters,
   27.89 GB at peak, which fits the 48 GB of an L40S and was measured by the
-  course on one at 157.49 s per clip. The own run on the cluster measured it
-  at 186.305 s per clip, with a 147.566 s load and a 105 s startup, which
-  brings the breakeven against the $0.15 per call endpoint down to 2 assets
-  per run. The KENET cluster path in
+  course on one at 157.49 s per clip. The own runs on the cluster measured it
+  at 186.305 s and 186.781 s per clip, with loads of 147.566 s and 171.537 s
+  and startups of 105 s and 423 s, which brings the breakeven against the
+  $0.15 per call endpoint down to 2 assets per run. The KENET cluster path in
   [module-1-walkthrough.md](module-1-walkthrough.md#running-on-the-kenet-chui-cluster)
   runs it end to end, and
   [cost-model.md](cost-model.md#the-same-pipeline-on-a-48-gb-gpu) has the

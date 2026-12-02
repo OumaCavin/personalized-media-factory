@@ -32,9 +32,12 @@ Three things get confused with each other, so they are worth naming:
 
 Startup is not visible to the worker: the worker is inside the container and
 the Job is outside it. It is measured from the Job metadata afterwards and
-added to the run with `mediagen annotate-startup`. In this project it is
-**157.7 s**, measured by the course authors on one H100 Job on 2026-11-14 and
-used for every GPU in the course's own cost tables.
+added to the run with `mediagen annotate-startup`. In the course's own cost
+tables it is **157.7 s**, measured by the course authors on one H100 Job on
+2026-11-14. Every run of this project carries the startup it measured
+itself, and where several runs are analysed together the startup is the
+median of them, because one run is one sample of a quantity the cluster
+decides.
 
 ## The numbers for one run
 
@@ -161,7 +164,7 @@ a different per call price.
 | --- | --- | --- |
 | Clip model | `Wan2.2-I2V-A14B-Diffusers`, 27B, needs 80 GB | `Wan2.2-TI2V-5B-Diffusers`, 5B, 27.89 GB peak |
 | Clip length | 81 frames at 16 fps, 5.06 s | 121 frames at 24 fps, 5.04 s |
-| Median clip | 76.675 s | 186.305 s (own run; the course published 157.49 s) |
+| Median clip | 76.675 s | 186.7 s (own runs; the course published 157.49 s) |
 | Per call API | `fal-ai/wan/v2.2-a14b/image-to-video`, $0.2025 | `fal-ai/wan/v2.2-5b/image-to-video`, **$0.15 flat** |
 
 The A14B model asks for at least 80 GB of VRAM, so it never fits a 48 GB
@@ -170,15 +173,15 @@ call endpoint at $0.15 for a whole clip, so the comparison stays a model
 comparison rather than a quality comparison. The 5.04 s clip is inside the
 endpoint's 161 frame limit.
 
-The per asset marginal cost at the L40S on demand price, from the own run on
+The per asset marginal cost at the L40S on demand price, from the own runs on
 the KENET CHUI cluster:
 
 ```text
-c = 186.305 s x $1.35 / 3600        = $0.069864 per asset
-c = 186.305 s x $1.5484 / 3600      = $0.080132 per asset
+c = 186.676 s x $1.35 / 3600        = $0.070003 per asset
+c = 186.676 s x $1.5484 / 3600      = $0.080291 per asset
 ```
 
-The clip takes more than twice as long as on the H100, 186.305 s against
+The clip takes more than twice as long as on the H100, 186.7 s against
 76.675 s, and still costs **less** per asset than the H100's $0.095844,
 because the L40S is more than three times cheaper per GPU hour. Speed is not
 the thing to look at: price times time is.
@@ -190,53 +193,66 @@ gone and what is left in `F` is the startup and the load of the weights into
 GPU memory.
 
 **The load time was the one input the course does not publish for this model
-on this card**, and the run that measures it is the run that produces the
-breakeven to submit. The own run measured it:
+on this card**, and the runs that measure it are the runs that produce the
+breakeven to submit. The own runs measured it:
 
-| Quantity | Measured |
-| --- | ---: |
-| Startup, job started to worker launched | 105 s |
-| Load of the Sana illustration model | 62.406 s |
-| Load of the clip model into GPU memory | 147.566 s |
-| Median clip | 186.305 s |
+| Quantity | Median of two runs | The two runs |
+| --- | ---: | --- |
+| Startup, job started to worker launched | 264 s | 105 s and 423 s |
+| Load of the Sana illustration model | 60.322 s | 62.406 s and 58.237 s |
+| Load of the clip model into GPU memory | 159.552 s | 147.566 s and 171.537 s |
+| Median clip | 186.7 s | 186.305 s and 186.781 s |
 
-The startup in that table is the one of job 63500, the job that did the work.
-The run directory was written by three jobs and the last of them, job 63564,
-skipped every stage, but it still rewrote the metrics file with its own
-startup of 93 s. The difference is 12 s out of 252.566 s of fixed time, so the
-breakeven is 2 assets either way, but the file in `data/own_runs/` carries the
-105 s and the raw file the job wrote is kept next to it, byte for byte, so the
-difference is visible rather than silent.
+The median of two runs is the answer, because one run is one sample of a
+quantity the cluster decides. The median is taken over the twenty
+measurements of the two runs, so it is the same statistic the course uses on
+a single run. The two runs are four days apart and on two different nodes,
+and they agree on the marginal cost to within 0.26% while disagreeing on the
+startup by a factor of four: the second run read the environment from the
+shared filesystem with a cold cache, and importing torch took 373 s instead
+of 27 s. **The cost of a run on a shared cluster is
+decided by how warm the filesystem cache is, and the cost of an asset is
+not.** The ten clips of the two runs are byte for byte the same, because the
+seeds are fixed, so all of the difference is in the machine and none of it is
+in the work.
 
-so `F` is 252.566 s of fixed time:
+The startup of the first run is also the number that is easiest to get
+wrong. That run directory was written by three jobs and the last of them,
+job 63564, skipped every stage, but it still rewrote the metrics file with
+its own startup of 93 s. The difference is 12 s out of 252.566 s of fixed
+time, so the breakeven is 2 assets either way, but the file in
+`data/own_runs/` carries the 105 s and the raw file the job wrote is kept
+next to it, byte for byte, so the difference is visible rather than silent.
+
+so `F` is 423.552 s of fixed time, the median startup and the median load:
 
 ```text
-F = (105 s + 147.566 s) x $1.35 / 3600      = $0.094712 per run
-F = (105 s + 147.566 s) x $1.5484 / 3600    = $0.108631 per run
+F = (264 s + 159.552 s) x $1.35 / 3600      = $0.158832 per run
+F = (264 s + 159.552 s) x $1.5484 / 3600    = $0.182174 per run
 ```
 
 | N assets per run | Cost per asset at $1.35/h | Cost per asset at $1.5484/h |
 | ---: | ---: | ---: |
-| 1 | $0.164577 | $0.188763 |
-| 10 | $0.079336 | $0.090995 |
-| 100 | $0.070811 | $0.081218 |
-| 1000 | $0.069959 | $0.080240 |
+| 1 | $0.228835 | $0.262466 |
+| 10 | $0.085887 | $0.098509 |
+| 100 | $0.071592 | $0.082113 |
+| 1000 | $0.070162 | $0.080474 |
 
-**The breakeven is 2 assets per run at both prices.** Read that against the
-question the H100 table raises one section earlier, where the optimisation
-target inverts with the batch size. Here the fixed part is small enough that
-the breakeven is one or two assets whatever the load time, because the API
-price of $0.15 is more than twice the marginal cost of $0.069864. **A shared
-cluster with warm weights beats the per call API from the second asset, and
-the batch size stops being the thing that decides it.**
+**The breakeven is 2 assets per run at $1.35 and 3 at $1.5484.** Read that
+against the question the H100 table raises one section earlier, where the
+optimisation target inverts with the batch size. Here the fixed part is
+small enough that the breakeven is two or three assets whatever the load
+time, because the API price of $0.15 is more than twice the marginal cost of
+$0.070003. **A shared cluster with warm weights beats the per call API from
+the second asset, and the batch size stops being the thing that decides it.**
 
-Before the own run, that section could only give a range, because the load
+Before the own runs, that section could only give a range, because the load
 time was unknown: a table of breakevens against plausible loads of 120 s,
 300 s and 600 s. The range was wide enough to matter, and it turned on the
-difference between one asset and four. The measurement closed it.
+difference between one asset and four. The measurements closed it.
 
 Two cautions on those figures. The load time had to be measured, and the
-figures above are from the run in `data/own_runs/`, not from the course's
+figures above are from the runs in `data/own_runs/`, not from the course's
 published data. And the dollar figures use the published Nebius rate for a
 comparable GPU, which is what the course asks for on a run that is not on
 Nebius, not an invoice.
@@ -247,11 +263,12 @@ course's own lesson quotes $1.5484 per hour, read on 11 November 2026. Both
 are in the tables above because the difference moves the cost per asset, and
 at the lower preemptible rate the breakeven falls to a single asset.
 
-The whole run is 2,216 s of node time, which is what the cluster's accounting
-recorded for job 63500, and 0.6156 node hours. At $1.35 per GPU hour that is
-$0.83 for the ten origins. The job also waited 4 hours and 39 minutes for its
-node before it started, and that wait is not in the figure: waiting for a node
-is not using one.
+The whole run is 2,216 s of node time on the first run and 2,556 s on the
+second, which is what the cluster's accounting recorded for jobs 63500 and
+63600: 0.6156 and 0.7100 node hours. At $1.35 per GPU hour that is $0.83 and
+$0.96 for the ten origins, a median of $0.89. The first job also waited 4
+hours and 39 minutes for its node before it started, and that wait is not in
+the figure: waiting for a node is not using one.
 
 ## What the projection leaves out
 
@@ -267,6 +284,12 @@ What a run actually cost is in Billing to Usage. The gaps are:
   node. It is not billed as GPU time and it is not in the fixed cost, but it
   is in the schedule, and it is why a batch of ten is worth more than ten
   single assets.
+- **The cache.** The second own run started with a cold filesystem cache, and
+  its startup was four times the first one's. Nothing about the model, the
+  code or the records changed, and the ten clips came out byte for byte the
+  same, so this belongs in the list of what a projection does not carry: on a
+  shared cluster, what the machine did before your job arrived is part of
+  what your job costs.
 - **Everything around the run.** Failed runs, retries, engineering time, bucket
   storage and egress, and the difference in quality against an API. Each of
   these makes self hosting look cheaper than it is.
@@ -365,5 +388,5 @@ calculation answers.
 python -m mediagen analyze           # the clip stage at the regular price
 python -m mediagen analyze --price-per-hour 0.79
 python -m mediagen compare --runs ... # the GPU table
-python -m pytest tests -q            # 92 tests, including the cross checks
+python -m pytest tests -q            # 153 tests, including the cross checks
 ```
