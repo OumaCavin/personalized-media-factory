@@ -158,6 +158,7 @@ docs/
   cost-model.md             the F/N + c derivation, sources and caveats
   capstone-proposal.md      the Module 1 capstone proposal
   learning-in-public.md     post drafts and the seven links to collect
+  faq-contribution.md       the FAQ proposal to open, ready to paste
 ```
 
 ## Running it

@@ -7,11 +7,13 @@
 ## Which questions are being answered
 
 The course's homework instructions and the submission form do not ask the same
-questions. The instructions document has seven, the form has eight, and they
-differ in the middle: the instructions ask for the modality and for the cost at
-N = 1000, and the form asks for the marginal cost, the per call API and the
-breakeven. The mapping below says which number belongs to which set, and the
-answers that follow cover both.
+questions, and the form has been seen in a seven-question and an eight-question
+version. The mapping below says which number belongs to which set, and the
+answers that follow cover both, because the table is keyed by the text of the
+question and not by its number: it answers whichever form you are given. The
+two sets differ in the middle, the instructions ask for the modality and for
+the cost at N = 1000, while the eight-question form asks for the marginal
+cost, the per call API and the breakeven instead.
 
 | Question | Course instructions | Submission form |
 | --- | ---: | ---: |
@@ -300,10 +302,17 @@ and the only lever is how many origins it produces before the job ends.
 | Learning in public links | Up to seven. Drafts for three channels are in [learning-in-public.md](learning-in-public.md), and the last section lists the seven links worth posting as they happen |
 | Time spent on lectures | _your number_ |
 | Time spent on homework | _your number_ |
-| FAQ contribution PR or issue URL | The questions for this course live in `_questions/production-ai-agents-generative-media/` in [DataTalksClub/faq](https://github.com/DataTalksClub/faq/tree/main/_questions/production-ai-agents-generative-media). Contribute there |
+| FAQ contribution PR or issue URL | A new FAQ entry is an issue, opened from the proposal template of the FAQ repository: <https://github.com/DataTalksClub/faq/issues/new?template=faq-proposal.yml>. The question and the answer are written out in [faq-contribution.md](faq-contribution.md), ready to paste |
 
 > **Check the FAQ link.** The link in the form,
 > <https://github.com/DataTalksClub/faq/issues/281>, is an issue opened by
 > another user in June 2026 about the number of results in a hybrid search
 > setup, in the `llm-zoomcamp` course, and it is closed. It is not a FAQ
 > contribution to this course, and linking it will read as though it is.
+>
+> A new FAQ entry is an **issue** opened from the proposal template of the FAQ
+> repository, not a file added by hand: the bot behind the repository drafts
+> the entry and a maintainer reviews it. The question and the answer are
+> written out in [faq-contribution.md](faq-contribution.md), so opening the
+> issue is pasting two blocks of text. Open it before the deadline rather
+> than on it, because a proposal is reviewed by a person.

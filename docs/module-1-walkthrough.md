@@ -311,20 +311,28 @@ moment one to three hours earlier than the account timezone.
 | Learning in public links | Up to seven. Drafts for three channels are in [learning-in-public.md](learning-in-public.md), and the last section lists the seven links worth posting as they happen |
 | Time spent on lectures | Your own number. The course asks for hours, not an estimate of theirs |
 | Time spent on homework | Your own number |
-| FAQ contribution PR or issue URL | The questions for this course live in `_questions/production-ai-agents-generative-media/` in [DataTalksClub/faq](https://github.com/DataTalksClub/faq/tree/main/_questions/production-ai-agents-generative-media). Contribute there |
+| FAQ contribution PR or issue URL | A new FAQ entry is an issue, opened from the proposal template of the FAQ repository: <https://github.com/DataTalksClub/faq/issues/new?template=faq-proposal.yml>. The question and the answer are written out in [faq-contribution.md](faq-contribution.md), ready to paste |
 
 Note on the FAQ link: issue 281 in that repository is a question about the
 number of results in a hybrid search setup, in the llm-zoomcamp course,
 opened by another user and closed. It is not a contribution to this course's
 FAQ, and linking it will read as though it is.
 
-The eight answers themselves are in
+A new FAQ entry is an **issue** opened from the proposal template of the FAQ
+repository, not a file added by hand: the bot behind the repository drafts the
+entry and a maintainer reviews it. The question and the answer are written out
+in [faq-contribution.md](faq-contribution.md), written from this project's own
+runs, so opening the issue is pasting two blocks of text. Open it before the
+deadline rather than on it, because a proposal is reviewed by a person.
+
+The answers themselves are in
 [module-1-homework.md](module-1-homework.md), with the numbers generated rather
 than typed, and a table there maps every question of the course's homework
 instructions and of the submission form onto the place this repository
-answers it. Read that table before you submit: the two question sets differ,
-and the modality and the N = 1000 projection are only in the instructions
-version.
+answers it. Read that table before you submit: the form has been seen in a
+seven-question and an eight-question version, and the table is keyed by the
+text of the question, so it answers whichever one you are given. The modality
+and the N = 1000 projection are only in the seven-question version.
 
 ## Running on your own GPU
 

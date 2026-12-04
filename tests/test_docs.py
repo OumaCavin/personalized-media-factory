@@ -352,6 +352,39 @@ def test_the_documents_say_what_the_analysis_command_does():
     assert "METRICS=" in script
 
 
+def test_the_faq_guidance_names_the_proposal_form():
+    """A new FAQ entry is an issue, not a hand written file.
+
+    The FAQ repository asks for a proposal through a template, and the
+    homework form takes a PR or an issue URL, so the guidance has to say
+    which one to open. Linking the closed issue of another course, which
+    is what was in the form, is not a contribution to this course.
+    """
+    for path in (HOMEWORK, WALKTHROUGH):
+        text = path.read_text(encoding="utf-8")
+        assert "faq-proposal.yml" in text, path.name
+        assert "faq-contribution.md" in text, path.name
+
+
+def test_the_prepared_faq_contribution_carries_the_measurements():
+    """The proposal is written from this project's own runs.
+
+    A FAQ answer that is not measured is an opinion, and the numbers in it
+    are the ones the cost engine computes.
+    """
+    contribution = (REPO_ROOT / "docs" / "faq-contribution.md").read_text(
+        encoding="utf-8"
+    )
+    # The prose wraps, so the phrases are looked for with the line breaks
+    # collapsed.
+    text = " ".join(contribution.split())
+    assert "production-ai-agents-generative-media" in contribution
+    assert "186.7 s" in text
+    assert "$0.0700" in text
+    assert "2 assets per run" in text
+    assert "147.6 s and 171.5 s" in text
+
+
 def test_the_committed_answers_are_what_the_engine_generates():
     """The generated file has to be exactly what the engine produces.
 
