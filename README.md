@@ -127,6 +127,38 @@ data/origins.csv
 A Job, not an Endpoint. Nobody waits for any single card, so there is no reason
 to keep a server warm, and a Job stops billing the moment the batch is done.
 
+## Module 2: the agent
+
+The agent is a loop of tools around the same GPU: it starts one, asks it for
+images, and stops it. A judge sits between the agent and the expensive step,
+so a keyframe that breaks the brief never becomes a video.
+
+```text
+  the brief
+     |
+     v
+  +------------------------------------------------+
+  |  media_agent         one model, with a fallback   |
+  |    generate_keyframe_options   four images       |  GPU
+  |    review_image                the judge         |  LLM
+  |    generate_video              only after a PASS |  GPU
+  +------------------------------------------------+
+     |
+     v
+  a clip, or the reason there is none
+```
+
+The rules live in the tools and not in the prompt: at most four prompts per
+call, at most two batches per card, one review per image, and no video from
+a keyframe that did not get a PASS. The tests check them without a GPU and
+without a language model.
+
+On a cluster the GPU is a Slurm job. `MODE=endpoint` holds an L40S open until
+the agent stops it, and `MODE=images` makes the four options in one GPU
+start. The answers are in
+[docs/module-2-homework.md](docs/module-2-homework.md), and the steps are in
+[docs/module-2-walkthrough.md](docs/module-2-walkthrough.md).
+
 ## Repository layout
 
 ```text
@@ -137,7 +169,18 @@ src/mediagen/          the package
   metrics.py            the metrics schema and the provenance rules
   costs.py              the fixed and marginal cost model
   spotprice.py          the live preemptible prices, read from the public API
-  cli.py                plan, analyze, report, compare, spot-price, verify
+  cli.py                plan, analyze, report, compare, spot-price, agent, verify
+  agent/                Module 2: the agent, its tools and its judge
+    card.py             the run's memory, and the rule that keeps a video
+                        behind a review
+    judge.py            the judge: a second model with one job
+    tools.py            the six tools, and the rules they enforce
+    runner.py           the six questions of the homework, and their answers
+    models.py           the models, and the one that has no fallback
+    backends.py         the protocol of a GPU, and the replay of a recording
+    cluster.py          the backend that turns a Slurm job into a GPU
+    server.py           the endpoint: a GPU that waits for requests
+    jobs.py             the GPU jobs: keyframe options, and one clip
 data/
   origins.csv           the ten records
   reference_runs/       published course measurements, with provenance sidecars
@@ -148,13 +191,17 @@ scripts/                build the image, run the Job, re-derive the numbers
   run_job.sh            the Nebius Serverless AI Job
   setup_chui.sh         the KENET CHUI cluster setup
   run_pipeline_chui.sh  the KENET CHUI cluster batch job
+  run_agent_job_chui.sh the agent's GPU job on the cluster: endpoint, options,
+                        and one clip
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  153 tests, including cross checks against published results
+tests/                  196 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
                             from each question to where it is answered
+  module-2-walkthrough.md   the agent's homework as concrete steps
+  module-2-homework.md      the six answers, and what each one was measured from
   cost-model.md             the F/N + c derivation, sources and caveats
   capstone-proposal.md      the Module 1 capstone proposal
   learning-in-public.md     post drafts and the seven links to collect
@@ -385,7 +432,7 @@ no code change.
 | Module | Topic | State |
 | --- | --- | --- |
 | 1 | Make it work | done: pipeline, measurements, cost model, homework answers |
-| 2 | Make it intelligent | next: agent loop, judge, retries |
+| 2 | Media Agent | in progress: the agent, its tools, the judge and the six answers |
 | 3 | Make it scale | planned: batch size, spot capacity, checkpointing |
 | 4 | Make it production ready | planned: evaluation, tracing, runbooks |
 
