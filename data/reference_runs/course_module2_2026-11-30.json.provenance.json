@@ -1,0 +1,8 @@
+{
+  "source": "course-reference-run",
+  "measured_by": "DataTalks.Club course authors",
+  "measured_at": "2026-11-30",
+  "license": "MIT",
+  "url": "https://github.com/DataTalksClub/production-ai-agents-for-media-generation/blob/67c19295cdcb6466e1c44b9ad912951b91333dc5/02-multi-agent-media-workflows/03-gpu-tools.md",
+  "note": "The cost of one Endpoint and one four-option Job on a spot H100, published in the lesson 2.3 guide. These are the course's numbers and not a run of this project."
+}

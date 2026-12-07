@@ -1,10 +1,11 @@
 """Command line entry point.
 
-Four commands, one per job:
+The commands, one per job:
 
 ``plan``             show the ten records and the prompts they turn into
 ``analyze``          turn a metrics file into a cost table and a breakeven
 ``report``           print the homework answers, generated from the data
+``agent``            run the Module 2 questions and write the answers
 ``annotate-startup`` fill in the machine startup a Job cannot see for itself
 ``verify``           check the repository against its own house rules
 """
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from mediagen import costs, metrics as metrics_mod, records, spotprice
+from mediagen.agent.models import MODEL_NAME
 from mediagen.specs import (
     ASSET_MODALITY,
     DEFAULT_PROFILE,
@@ -738,6 +740,90 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
 
 # --------------------------------------------------------------------------
+# agent
+# --------------------------------------------------------------------------
+def cmd_agent(args: argparse.Namespace) -> int:
+    """Run the Module 2 questions and write the answers.
+
+    The questions that need a GPU run on the backend that was chosen, and
+    the ones that do not run on the LLM alone. Q6 runs on the replay, the
+    way its generation tools do in lesson 2.4: the point of that question is
+    the control flow around the judge, and the replay holds the two images
+    the reference labels reject.
+    """
+    import asyncio
+
+    from mediagen.agent.backends import ReplayBackend
+    from mediagen.agent.models import MissingApiKey, lesson_model
+    from mediagen.agent.runner import render, run_all
+
+    questions = tuple(
+        int(part) for part in str(args.questions).split(",") if part.strip()
+    )
+    unknown = [number for number in questions if number not in (1, 2, 3, 4, 5, 6)]
+    if unknown:
+        raise SystemExit(
+            "unknown questions: " + ", ".join(str(number) for number in unknown)
+        )
+    if not questions:
+        raise SystemExit("no questions were asked for")
+
+    replay = ReplayBackend()
+    if args.backend == "cluster":
+        from mediagen.agent.cluster import ClusterBackend
+
+        backend = ClusterBackend(
+            ssh_target=args.ssh,
+            scratch_root=args.scratch,
+            repo_dir=args.cluster_repo,
+            partition=args.partition,
+        )
+    else:
+        backend = replay
+        # The replay holds a recorded batch of two images, and not the four
+        # images a Job makes, so Q2 and Q3 are questions about a real run.
+        questions = tuple(number for number in questions if number not in (2, 3))
+        if 2 in tuple(
+            int(part) for part in str(args.questions).split(",") if part.strip()
+        ):
+            print(
+                "note: the replay makes no Job, so Q2 and Q3 are left out.",
+                file=sys.stderr,
+            )
+
+    try:
+        model = lesson_model()
+    except MissingApiKey as exc:
+        raise SystemExit(str(exc))
+
+    print(f"backend   : {backend.name}")
+    print(f"judge     : {args.judge_model}")
+    print(f"questions : {', '.join(str(number) for number in questions)}")
+    print()
+
+    answers = asyncio.run(
+        run_all(
+            backend,
+            model,
+            args.judge_model,
+            questions=questions,
+            replay_backend=replay,
+        )
+    )
+
+    text = render(answers, backend.name, args.judge_model)
+    print()
+    print(text)
+
+    if args.out:
+        path = Path(args.out)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        print(f"written to {path}")
+    return 0
+
+
+# --------------------------------------------------------------------------
 # parser
 # --------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
@@ -811,6 +897,42 @@ def build_parser() -> argparse.ArgumentParser:
     spot.add_argument("--startup-s", type=float, default=None)
     spot.add_argument("--startup-file", default=str(DEFAULT_STARTUP))
     spot.set_defaults(func=cmd_spot_price)
+
+    agent = sub.add_parser("agent", help="run the Module 2 questions")
+    agent.add_argument(
+        "--backend",
+        choices=("cluster", "replay"),
+        default="replay",
+        help="where the GPU of Q1 to Q3 comes from",
+    )
+    agent.add_argument(
+        "--questions",
+        default="1,2,3,4,5,6",
+        help="the questions to run, for example 4,5,6",
+    )
+    agent.add_argument(
+        "--judge-model",
+        default=MODEL_NAME,
+        help="the model the judge runs on, with no fallback",
+    )
+    agent.add_argument(
+        "--out",
+        default=str(REPO_ROOT / "docs" / "homework-2-answers.generated.md"),
+        help="where the answers are written",
+    )
+    agent.add_argument(
+        "--ssh", default=None, help="the host the cluster commands are run on"
+    )
+    agent.add_argument(
+        "--scratch", default=None, help="the scratch root of the cluster"
+    )
+    agent.add_argument(
+        "--cluster-repo", default=None, help="the checkout on the cluster"
+    )
+    agent.add_argument(
+        "--partition", default=None, help="the partition the cluster jobs go to"
+    )
+    agent.set_defaults(func=cmd_agent)
 
     annotate = sub.add_parser("annotate-startup", help="fill in the machine startup")
     annotate.add_argument("--metrics", required=True)

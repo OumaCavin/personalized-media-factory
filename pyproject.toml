@@ -24,6 +24,9 @@ gpu = [
   "imageio-ffmpeg==0.8.1",
   "pillow==12.2.0",
 ]
+agent = [
+  "pydantic-ai-slim[openai]==2.79.0",
+]
 dev = ["pytest>=8.0"]
 
 [project.scripts]

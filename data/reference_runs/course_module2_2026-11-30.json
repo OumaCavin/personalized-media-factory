@@ -1,0 +1,26 @@
+{
+  "measured_at": "2026-11-30",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "platform": "gpu-h100-sxm",
+  "billing": "preemptible",
+  "price_per_hour": 2.07,
+  "keyframe_size": "832x480",
+  "max_options": 4,
+  "endpoint": {
+    "seconds": 261,
+    "images": 1,
+    "usd": 0.15,
+    "note": "the Sana Endpoint from create to stop, for one image. The start and the model load are most of it, and an Endpoint bills for every second it is running."
+  },
+  "job": {
+    "seconds": 210,
+    "generation_s": 8,
+    "images": 4,
+    "usd": 0.12,
+    "usd_per_image": 0.03,
+    "note": "the four-option Job. 202 s of the 210 s were the start and the model load, so a second Job would have paid them again."
+  },
+  "method": "the numbers the course published in lesson 2.3, 'Time and cost'",
+  "license": "MIT",
+  "url": "https://github.com/DataTalksClub/production-ai-agents-for-media-generation/blob/67c19295cdcb6466e1c44b9ad912951b91333dc5/02-multi-agent-media-workflows/03-gpu-tools.md"
+}
