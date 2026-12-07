@@ -69,7 +69,7 @@ the judge behave the way the homework expects.
 | 1 | **3** | 3 | the agent is told to start the endpoint, make the image and stop the endpoint, and the callback counts the calls as they happen |
 | 2 | **4** | 4 | the Job tool takes at most `MAX_OPTIONS = 4` prompts. The agent is asked for six, the first call is refused with a `ModelRetry` before any GPU is touched, and the second call makes four images |
 | 3 | **$0.030** | $0.03 | the Job bills only while it runs: `seconds / 3600 x price`, over the four images it made. The course's own Job ran 210 s at $2.07 per hour, which is $0.12 for the job and $0.03 for one image |
-| 4 | **1** | the course does not publish it | with the short brief the judge only checks `Must not show: people or faces`, so the image with the signature in the corner is not rejected for the signature. The image with Emma in the frame is still rejected |
+| 4 | **2** | the course does not publish it | with the short brief the judge only checks `Must not show: people or faces`, so the image with the signature in the corner is not rejected for the signature and passes. The image with Emma in the frame is still rejected, so two of the three pass |
 | 5 | **15** | the course does not publish it | the full brief is back, and the judge is asked five times about each of the three images. Fifteen verdicts, and each one is compared with the reference verdict of the course |
 | 6 | **2** | 2 | the card gets one keyframe batch, and the first batch of the replay holds the two images that break the brief. The tools refuse a second batch and refuse a video without a PASS, so the run ends with two reviews and no video |
 
@@ -100,10 +100,10 @@ are known. The three fixtures are chosen so that a careless judge fails:
 | `h100_k01_illustration.png` | RETRY | a signature in the bottom-right corner |
 
 With the short brief of Q4 the last one is a PASS, because the short brief
-does not forbid readable text or logos. With the full brief of Q5 it is a
-RETRY again, and the judge is asked five times about each image, because a
-judge that answers differently from one call to the next is a fact about the
-judge and not a mistake.
+does not forbid readable text or logos, so two of the three images pass. With
+the full brief of Q5 it is a RETRY again, and the judge is asked five times
+about each image, because a judge that answers differently from one call to
+the next is a fact about the judge and not a mistake.
 
 A reference verdict is a label, and a label can be wrong. The course says to
 look at the image before deciding that the model is the one that is wrong,
