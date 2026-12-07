@@ -20,6 +20,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Literal
 
+from pydantic_ai import RunContext
+
 from mediagen.agent.card import Card, fixtures_dir, gate
 from mediagen.agent.judge import Review, judge
 
@@ -116,7 +118,7 @@ class MediaSession:
         self.options.append((path, prompt))
         return path
 
-    def generate_keyframe_options(self, ctx: Any, prompts: list[str]) -> list[str]:
+    def generate_keyframe_options(self, ctx: RunContext[Card], prompts: list[str]) -> list[str]:
         """Generate one image per prompt as keyframe options, and return their names.
 
         Send different prompts for the same idea, then check each image with
@@ -147,7 +149,7 @@ class MediaSession:
         return paths
 
     # -- the judge ----------------------------------------------------------
-    async def review_image(self, ctx: Any, image: str) -> Review:
+    async def review_image(self, ctx: RunContext[Card], image: str) -> Review:
         """Check a keyframe option against the brief before making a video from it.
 
         Pass one of the file names generate_keyframe_options returned.
@@ -169,7 +171,7 @@ class MediaSession:
         return card.reviews[image]
 
     # -- the video ----------------------------------------------------------
-    def generate_video(self, ctx: Any, prompt: str, keyframe: str) -> str:
+    def generate_video(self, ctx: RunContext[Card], prompt: str, keyframe: str) -> str:
         """Make a 5-second clip from a keyframe that got PASS from review_image.
 
         The prompt says what moves in the clip.
