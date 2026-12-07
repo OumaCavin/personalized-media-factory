@@ -125,6 +125,112 @@ https://github.com/OumaCavin/personalized-media-factory
   black bars down both sides. It is in the repository with the other nine and
   it is called out rather than quietly fixed.
 
+## Module 2: the agent
+
+The Module 2 post is about the agent, and the course's own template for it
+is in the homework instructions:
+
+@@@text
+Completed Module 2 of Production AI Agents for Generative Media!
+
+I gave an agent its own GPU: it starts a serverless Endpoint, generates an image and stops it,
+or runs a Job that makes several images and stops by itself. One image from a Job cost $<X>.
+
+Then a separate judge checks each image against a brief before anything is kept.
+On my own idea, the judge <caught / missed>: <one thing>.
+
+My code: <LINK>
+
+@DataTalksClub @Nebius
+@@@
+
+This project runs the GPU on a national HPC cluster instead of on Nebius, so
+the endpoint is a Slurm job that holds an L40S open until the agent stops it,
+and the Job is a Slurm job that makes the four options in one GPU start and
+ends by itself. The post says so, because the cost of an image then depends
+on the price of a comparable GPU in AI Cloud rather than on a rate card, and
+saying which is which is more interesting than claiming otherwise.
+
+The numbers to fill in are in @@docs/homework-2-answers.generated.md@@, and
+they come from a run rather than from a prose.
+
+### LinkedIn
+
+@@@text
+Completed Module 2 of Production AI Agents for Generative Media!
+
+I gave an agent its own GPU. The agent starts it, asks it for images and
+stops it, and it decides that for itself: start, generate, stop. The GPU is
+a Slurm job on a national HPC cluster, one NVIDIA L40S, so the "endpoint" is
+a job that holds the card open until the agent stops it, and the "Job" is a
+job that makes four keyframe options in one GPU start and then ends.
+
+  <N>       tool calls the agent made
+  4         keyframe options the Job made
+  $<X>      what one image of that Job cost
+  <N>/15    verdicts of the judge that matched the reference
+
+Most of a Job is the start and the model load, not the images: the course
+measured 210 s for a Job that made four options in 8 s of generation. That
+is why the agent asks for four options in one call and not one option four
+times.
+
+Then a separate judge checks every keyframe against the brief before
+anything expensive happens. The judge is a different model, on purpose, and
+it is pinned: a fallback would mean a verdict came from a model that was not
+being measured. The rules are in the tool code and not in the prompt: at most
+four prompts per call, at most two batches per card, one review per image,
+and no video from a keyframe that did not get a PASS. A keyframe that breaks
+the brief never becomes a 5 second clip.
+
+On my own idea, the judge <caught / missed>: <one thing>.
+
+My code: https://github.com/OumaCavin/personalized-media-factory
+
+@DataTalksClub @Nebius
+@@@
+
+### X
+
+@@@text
+Module 2 of Production AI Agents for Generative Media is done.
+
+I gave an agent a GPU and let it decide when to have one: it starts it,
+asks for images and stops it. On a national HPC cluster the GPU is a Slurm
+job, so the endpoint is a job that holds the card open and the Job is a job
+that makes four keyframe options in one start.
+
+<$X> per image, and most of that is the start and the model load rather than
+the image.
+
+A separate judge model checks each keyframe against the brief before the
+expensive step starts, and the rules live in the tool code: no video from a
+keyframe that did not get a PASS.
+
+https://github.com/OumaCavin/personalized-media-factory
+
+@DataTalksClub @Nebius
+@@@
+
+### Short form
+
+@@@text
+Module 2 done. Gave an agent its own GPU: it starts it, asks it for images
+and stops it. On a national HPC cluster the GPU is a Slurm job, so the
+endpoint is a job that holds the card open and the Job makes four keyframe
+options in one GPU start. A separate pinned judge model checks every
+keyframe against the brief, and no video starts without a PASS. Code:
+https://github.com/OumaCavin/personalized-media-factory
+@@@
+
+### The links to collect for Module 2
+
+1. The generated answers, @@docs/homework-2-answers.generated.md@@.
+2. The gallery of the keyframe options with the verdict of the judge on
+   each one.
+3. The post about what the judge caught, or missed, on your own idea.
+4. The post about the cost of one image, and how much of it is the start.
+
 ## Rules
 
 - Tag `@DataTalksClub` and `@Nebius`.
