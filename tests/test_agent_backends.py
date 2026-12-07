@@ -116,6 +116,19 @@ def test_the_backend_submits_a_job_for_the_keyframe_options():
     assert "MEDIAGEN_AGENT_MODE=images" in shell.commands[0]
 
 
+def test_the_job_id_is_read_from_either_form_of_the_output():
+    """Slurm prints the job id in two ways, and both are read."""
+    forms = (
+        ("63600;cluster", "63600"),
+        ("Submitted batch job 63601", "63601"),
+    )
+    for output, expected in forms:
+        shell = FakeShell({"sbatch": output})
+        backend = _backend(shell)
+        job_id = backend._submit("scripts/run_agent_job_chui.sh", {"RUN_ID": "run-1"})
+        assert job_id == expected, output
+
+
 def test_a_request_is_written_as_base64():
     """A request has quotes and newlines in it, and a shell would take them."""
     shell = FakeShell()

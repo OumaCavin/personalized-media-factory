@@ -182,8 +182,14 @@ class ClusterBackend:
             f"--export=ALL,{exports} {shlex.quote(self.repo_dir)}/{script}"
         )
         output = self._shell(command).strip()
-        job_id = output.split(";")[0].split()[-1] if output else ""
-        if not job_id.isdigit():
+        # Slurm prints "Submitted batch job 63600", and with --parsable it
+        # prints "63600;cluster". The first number in either is the job.
+        job_id = ""
+        for token in output.replace(";", " ").split():
+            if token.isdigit():
+                job_id = token
+                break
+        if not job_id:
             raise RuntimeError(f"sbatch did not return a job id: {output!r}")
         return job_id
 
