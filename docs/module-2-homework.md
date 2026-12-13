@@ -90,6 +90,13 @@ checked by tests that need neither a GPU nor a language model:
 
 ### The answers that are decided by the judge
 
+The two numbers below are what the judge gives on the course's own fixtures
+with the two briefs of the homework. A judge is a model, so they move from
+run to run: the end-to-end run of this repository, against a model that
+answers from a script, produced these two numbers, and a real run writes its
+own numbers into
+[homework-2-answers.generated.md](homework-2-answers.generated.md).
+
 **Q4** and **Q5** are the verdict of a model about three images whose verdicts
 are known. The three fixtures are chosen so that a careless judge fails:
 
