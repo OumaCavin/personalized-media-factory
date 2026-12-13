@@ -272,6 +272,18 @@ def test_the_attempt_of_a_log_is_the_highest_one_in_it(tmp_path):
     assert EventLog(path).max_attempt() == 2
 
 
+def test_a_log_that_is_empty_is_the_first_attempt(tmp_path):
+    """A job that has not run yet is attempt 1 and not attempt 2."""
+    path = tmp_path / "shard-0.events.jsonl"
+    assert EventLog(path).next_attempt() == 1
+
+
+def test_a_log_that_holds_the_first_attempt_is_the_second_one(tmp_path):
+    path = tmp_path / "shard-0.events.jsonl"
+    write_log(path, [event("o01", "illustration", 1.5, attempt=1)])
+    assert EventLog(path).next_attempt() == 2
+
+
 # --------------------------------------------------------------------------
 # The limits
 # --------------------------------------------------------------------------

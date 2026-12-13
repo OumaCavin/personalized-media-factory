@@ -180,7 +180,7 @@ import sys
 from mediagen.factory.events import EventLog
 
 path = sys.argv[1]
-print(EventLog(path).max_attempt() + 1)
+print(EventLog(path).next_attempt())
 PY
 )"
 [ -n "${ATTEMPT}" ] || ATTEMPT=1

@@ -161,6 +161,18 @@ class EventLog:
         """
         return max((event.attempt for event in self.events), default=1)
 
+    def next_attempt(self) -> int:
+        """The attempt number the next run of this job is.
+
+        A log that holds nothing yet is the first run, so the number is 1.
+        A log that holds the first attempt is the second run, and that is
+        what makes the resume proof checkable: the records of the first
+        attempt carry its number and the records of the resumed run carry
+        the next one.
+        """
+        highest = max((event.attempt for event in self.events), default=0)
+        return max(1, highest + 1)
+
     def records_done(self, stage: str | None = None) -> list[str]:
         """The records that finished, in the order they finished.
 
