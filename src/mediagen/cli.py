@@ -6,6 +6,7 @@ The commands, one per job:
 ``analyze``          turn a metrics file into a cost table and a breakeven
 ``report``           print the homework answers, generated from the data
 ``agent``            run the Module 2 questions and write the answers
+``factory``          plan, judge and summarise a batch run (Module 3)
 ``annotate-startup`` fill in the machine startup a Job cannot see for itself
 ``verify``           check the repository against its own house rules
 """
@@ -24,6 +25,7 @@ from typing import Any
 
 from mediagen import costs, metrics as metrics_mod, records, spotprice
 from mediagen.agent.models import MODEL_NAME
+from mediagen.factory.plan import ON_DEMAND_PRICE_PER_HOUR, SPOT_PRICE_PER_HOUR
 from mediagen.specs import (
     ASSET_MODALITY,
     DEFAULT_PROFILE,
@@ -51,6 +53,12 @@ DEFAULT_STARTUP = (
     / "data"
     / "reference_runs"
     / "course_startup_h100_2026-11-14.json"
+)
+
+#: The run this project made on the cluster that the predictions and the
+#: comparisons of the factory are measured against.
+DEFAULT_BASELINE = (
+    REPO_ROOT / "data" / "own_runs" / "chui_l40s_2026-12-02.json"
 )
 
 #: The house rules this repository is checked against.
@@ -878,6 +886,185 @@ def cmd_showcase(args: argparse.Namespace) -> int:
 
 
 # --------------------------------------------------------------------------
+# factory
+# --------------------------------------------------------------------------
+def cmd_factory_plan(args: argparse.Namespace) -> int:
+    """Plan a run: the shards, the video sample, and what it will cost.
+
+    The plan is written before anything runs, so the prediction of the
+    homework can be compared with what the run really did. The numbers it
+    predicts with are the ones of this project's own run, read out of that
+    run's metrics file.
+    """
+    from mediagen.factory.plan import (
+        build_plan,
+        measurements_from_metrics,
+        predict,
+        write_shard_csvs,
+    )
+    from mediagen.records import load_records
+
+    rows = load_records(args.records)
+    if args.limit:
+        rows = rows[: args.limit]
+    record_ids = [record.id for record in rows]
+
+    measurements = None
+    if args.baseline:
+        measurements = measurements_from_metrics(args.baseline)
+
+    run_dir = Path(args.run_dir)
+    plan = build_plan(
+        args.records,
+        record_ids,
+        args.run_id,
+        shards=args.shards,
+        video_count=args.video_count,
+        price_per_hour=args.price_per_hour,
+        on_demand_price_per_hour=args.on_demand_price_per_hour,
+        measurements=measurements,
+    )
+    write_shard_csvs(plan, args.records, run_dir)
+    plan.save(run_dir / "plan.json")
+    prediction = predict(plan)
+
+    print(f"run       : {plan.run_id}")
+    print(f"records   : {prediction['records']}")
+    print(f"jobs      : {prediction['jobs']}")
+    print(f"video     : {len(plan.video_sample)} records, seed 42")
+    print(f"wall      : {prediction['predicted_wall_min']} min predicted")
+    print(
+        f"cost      : ${prediction['predicted_cost_usd']:.4f} predicted at "
+        f"${plan.price_per_hour:.2f}/h, "
+        f"${prediction['predicted_cost_at_on_demand_usd']:.4f} at on demand"
+    )
+    print(f"plan      : {run_dir / 'plan.json'}")
+    print(f"shards    : {run_dir}/shard-*.csv")
+    if measurements is not None:
+        print(f"measured  : {measurements.source}")
+    return 0
+
+
+def cmd_factory_summary(args: argparse.Namespace) -> int:
+    """Read a run's own files and write its summary.
+
+    The summary is not typed in: the plan says what was intended, the event
+    logs say what happened and the verdicts say what was good enough.
+    """
+    from mediagen.factory.limits import Limits
+    from mediagen.factory.plan import Plan
+    from mediagen.factory.summary import render_answers, save_summary, summarise
+
+    run_dir = Path(args.run_dir)
+    plan_path = Path(args.plan) if args.plan else run_dir / "plan.json"
+    plan = Plan.load(plan_path) if plan_path.is_file() else None
+
+    limits = Limits(
+        budget_usd=args.budget_usd,
+        timeout_s=args.timeout_s,
+        min_acceptance_rate=args.min_acceptance_rate,
+    )
+    summary = summarise(
+        run_dir,
+        plan=plan,
+        limits=limits,
+        baseline_metrics=args.baseline if args.baseline else None,
+    )
+    path = save_summary(summary, run_dir)
+
+    print(f"run            : {summary['run_id']}")
+    print(f"records        : {summary['records']}")
+    print(f"jobs           : {summary['jobs']} ({summary['peak_parallel_jobs']} at peak)")
+    print(f"completed      : {summary['completed']}")
+    print(f"dead-lettered  : {summary['dead_lettered']}")
+    print(f"wall clock     : {summary['actual_wall_min']} min")
+    print(f"billable time  : {summary['gpu_seconds']} s")
+    print(f"total cost     : ${summary['total_cost_usd']:.4f}")
+    print(f"saved vs on    : ${summary['saved_vs_on_demand_usd']:.4f}")
+    if summary.get("judge_pass_rate") is not None:
+        print(f"judge pass rate: {summary['judge_pass_rate']:.2f}%")
+    if summary.get("cost_per_accepted_asset_usd") is not None:
+        print(
+            "cost per accepted asset: "
+            f"${summary['cost_per_accepted_asset_usd']:.6f}"
+        )
+    resume = summary.get("resume") or {}
+    print(
+        "resume         : "
+        f"{resume.get('done_before_interruption', 0)} done before the kill, "
+        f"{resume.get('regenerated_after_resume', 0)} regenerated after it"
+    )
+    if summary.get("stop_reason"):
+        print(f"stopped because: {summary['stop_reason']}")
+    print(f"written to     : {path}")
+
+    if args.answers:
+        answers_path = Path(args.answers)
+        answers_path.parent.mkdir(parents=True, exist_ok=True)
+        header = (
+            "<!-- Generated by 'mediagen factory summary'. "
+            "Do not edit by hand. -->" + chr(10) + chr(10)
+        )
+        answers_path.write_text(header + render_answers(summary), encoding="utf-8")
+        print(f"answers        : {answers_path}")
+    return 0
+
+
+def cmd_factory_judge(args: argparse.Namespace) -> int:
+    """Judge the assets of a run and write the verdicts.
+
+    The judge can run while the run is running, which is what makes the
+    minimum acceptance rate a limit of the run and not a report about it
+    afterwards. With --watch it keeps looking for assets that are not
+    judged yet.
+    """
+    import asyncio
+    import time as time_mod
+
+    from mediagen.agent.models import MissingApiKey
+    from mediagen.factory.plan import Plan
+    from mediagen.factory.quality import judge_run
+
+    run_dir = Path(args.run_dir)
+    records_path = args.records
+    if not records_path:
+        plan_path = Path(args.plan) if args.plan else run_dir / "plan.json"
+        if plan_path.is_file():
+            records_path = Plan.load(plan_path).records_path
+    if not records_path:
+        raise SystemExit("the records file is needed; give --records")
+
+    async def judge_once() -> dict[str, Any]:
+        return await judge_run(
+            run_dir, records_path, args.judge_model, stage=args.stage
+        )
+
+    try:
+        result = asyncio.run(judge_once())
+    except MissingApiKey as exc:
+        raise SystemExit(str(exc))
+
+    print(
+        f"judged {result['judged']} assets, {result['accepted']} passed "
+        f"({result['pass_rate']:.2f}%)"
+    )
+
+    if args.watch:
+        print(f"watching {run_dir} every {args.interval} s, ctrl-c to stop")
+        try:
+            while True:
+                time_mod.sleep(args.interval)
+                result = asyncio.run(judge_once())
+                print(
+                    f"judged {result['judged']} assets, {result['accepted']} passed "
+                    f"({result['pass_rate']:.2f}%)"
+                )
+        except KeyboardInterrupt:
+            print("stopped")
+    return 0
+
+
+# --------------------------------------------------------------------------
 # parser
 # --------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
@@ -1030,6 +1217,97 @@ def build_parser() -> argparse.ArgumentParser:
         "--partition", default=None, help="the partition the cluster jobs go to"
     )
     showcase.set_defaults(func=cmd_showcase)
+
+    factory = sub.add_parser(
+        "factory",
+        help="run the Module 3 factory: plan a batch, judge it, summarise it",
+    )
+    factory_sub = factory.add_subparsers(dest="factory_command", required=True)
+
+    factory_plan = factory_sub.add_parser(
+        "plan", help="split a batch over jobs and predict what it costs"
+    )
+    factory_plan.add_argument("--records", default=str(DEFAULT_RECORDS))
+    factory_plan.add_argument("--limit", type=int, default=0)
+    factory_plan.add_argument("--run-id", default="factory")
+    factory_plan.add_argument(
+        "--run-dir", default="runs/factory", help="where the plan and the shards go"
+    )
+    factory_plan.add_argument(
+        "--shards", type=int, default=5, help="how many jobs the run is split over"
+    )
+    factory_plan.add_argument(
+        "--video-count", type=int, default=10, help="how many records are animated"
+    )
+    factory_plan.add_argument(
+        "--price-per-hour",
+        type=float,
+        default=SPOT_PRICE_PER_HOUR,
+        help="the preemptible rate of the GPU per hour",
+    )
+    factory_plan.add_argument(
+        "--on-demand-price-per-hour",
+        type=float,
+        default=ON_DEMAND_PRICE_PER_HOUR,
+        help="the on demand rate of the same GPU per hour",
+    )
+    factory_plan.add_argument(
+        "--baseline",
+        default=str(DEFAULT_BASELINE),
+        help="the metrics file the prediction is measured against",
+    )
+    factory_plan.set_defaults(func=cmd_factory_plan)
+
+    factory_summary = factory_sub.add_parser(
+        "summary", help="summarise a run and write the homework answers"
+    )
+    factory_summary.add_argument("--run-dir", required=True)
+    factory_summary.add_argument(
+        "--plan", default=None, help="the plan of the run, if it is not in the run dir"
+    )
+    factory_summary.add_argument(
+        "--baseline",
+        default=str(DEFAULT_BASELINE),
+        help="the metrics file of the earlier run, for the comparison",
+    )
+    factory_summary.add_argument(
+        "--budget-usd", type=float, default=0.0, help="the spending limit of the run"
+    )
+    factory_summary.add_argument(
+        "--timeout-s", type=float, default=0.0, help="the time limit of the run"
+    )
+    factory_summary.add_argument(
+        "--min-acceptance-rate",
+        type=float,
+        default=0.0,
+        help="the minimum acceptance rate of the run, in percent",
+    )
+    factory_summary.add_argument(
+        "--answers",
+        default=str(REPO_ROOT / "docs" / "homework-3-answers.generated.md"),
+        help="where the answers of the homework are written",
+    )
+    factory_summary.set_defaults(func=cmd_factory_summary)
+
+    factory_judge = factory_sub.add_parser(
+        "judge", help="judge the assets of a run and write the verdicts"
+    )
+    factory_judge.add_argument("--run-dir", required=True)
+    factory_judge.add_argument(
+        "--records", default=None, help="the records of the run, if not in the plan"
+    )
+    factory_judge.add_argument("--plan", default=None)
+    factory_judge.add_argument("--stage", default="illustration")
+    factory_judge.add_argument("--judge-model", default=MODEL_NAME)
+    factory_judge.add_argument(
+        "--watch",
+        action="store_true",
+        help="keep judging the assets that appear while the run is running",
+    )
+    factory_judge.add_argument(
+        "--interval", type=float, default=30.0, help="how often the watcher looks"
+    )
+    factory_judge.set_defaults(func=cmd_factory_judge)
 
     annotate = sub.add_parser("annotate-startup", help="fill in the machine startup")
     annotate.add_argument("--metrics", required=True)
