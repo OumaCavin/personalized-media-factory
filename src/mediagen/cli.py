@@ -825,6 +825,59 @@ def cmd_agent(args: argparse.Namespace) -> int:
 
 
 # --------------------------------------------------------------------------
+# showcase
+# --------------------------------------------------------------------------
+def cmd_showcase(args: argparse.Namespace) -> int:
+    """Run the agent on our own idea, and write what the judge said.
+
+    The homework asks for the agent to work on the idea of Homework 1 and
+    for a post about something the judge caught or missed. This is that run:
+    our own card, our own brief, the judge's verdict.
+    """
+    import asyncio
+
+    from mediagen.agent.models import MissingApiKey
+    from mediagen.agent.showcase import render, run_showcase
+
+    backend = None
+    if args.backend == "cluster":
+        from mediagen.agent.cluster import ClusterBackend
+
+        backend = ClusterBackend(
+            ssh_target=args.ssh,
+            scratch_root=args.scratch,
+            repo_dir=args.cluster_repo,
+            partition=args.partition,
+        )
+
+    try:
+        showcase = asyncio.run(
+            run_showcase(
+                args.judge_model,
+                origin=args.origin,
+                image=args.image,
+                backend=backend,
+            )
+        )
+    except MissingApiKey as exc:
+        raise SystemExit(str(exc))
+    finally:
+        if backend is not None:
+            backend.cleanup()
+
+    text = render(showcase)
+    print()
+    print(text)
+
+    if args.out:
+        path = Path(args.out)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        print(f"written to {path}")
+    return 0
+
+
+# --------------------------------------------------------------------------
 # parser
 # --------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
@@ -934,6 +987,49 @@ def build_parser() -> argparse.ArgumentParser:
         "--partition", default=None, help="the partition the cluster jobs go to"
     )
     agent.set_defaults(func=cmd_agent)
+
+    showcase = sub.add_parser(
+        "showcase", help="run the agent on our own idea, with our own brief"
+    )
+    showcase.add_argument(
+        "--origin",
+        default="o01",
+        help="the origin card to show, from data/origins.csv",
+    )
+    showcase.add_argument(
+        "--image",
+        default=None,
+        help="the image to judge; the asset of the Module 1 run by default",
+    )
+    showcase.add_argument(
+        "--backend",
+        choices=("none", "cluster"),
+        default="none",
+        help="where a fresh keyframe comes from; none means our own asset",
+    )
+    showcase.add_argument(
+        "--judge-model",
+        default=MODEL_NAME,
+        help="the model the judge runs on, with no fallback",
+    )
+    showcase.add_argument(
+        "--out",
+        default=str(REPO_ROOT / "docs" / "showcase.generated.md"),
+        help="where the showcase is written",
+    )
+    showcase.add_argument(
+        "--ssh", default=None, help="the host the cluster commands are run on"
+    )
+    showcase.add_argument(
+        "--scratch", default=None, help="the scratch root of the cluster"
+    )
+    showcase.add_argument(
+        "--cluster-repo", default=None, help="the checkout on the cluster"
+    )
+    showcase.add_argument(
+        "--partition", default=None, help="the partition the cluster jobs go to"
+    )
+    showcase.set_defaults(func=cmd_showcase)
 
     annotate = sub.add_parser("annotate-startup", help="fill in the machine startup")
     annotate.add_argument("--metrics", required=True)

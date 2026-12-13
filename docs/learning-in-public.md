@@ -165,10 +165,11 @@ a Slurm job on a national HPC cluster, one NVIDIA L40S, so the "endpoint" is
 a job that holds the card open until the agent stops it, and the "Job" is a
 job that makes four keyframe options in one GPU start and then ends.
 
-  <N>       tool calls the agent made
+  3         tool calls the agent made
   4         keyframe options the Job made
-  $<X>      what one image of that Job cost
-  <N>/15    verdicts of the judge that matched the reference
+  $0.03     what one image of that Job cost
+  2/3       test images the judge passed with the short brief
+  15/15     verdicts of the judge that matched the reference
 
 Most of a Job is the start and the model load, not the images: the course
 measured 210 s for a Job that made four options in 8 s of generation. That

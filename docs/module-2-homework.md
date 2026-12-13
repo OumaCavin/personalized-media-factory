@@ -195,6 +195,7 @@ reported apart from the run time, the same way Module 1 reports it.
 | The judge questions, Q4, Q5 and Q6 | `mediagen agent --questions 4,5,6` | an LLM key |
 | The endpoint and the Job, Q1 to Q3 | `mediagen agent --backend cluster --questions 1,2,3` | an LLM key and the cluster |
 | Everything at once | `mediagen agent --backend cluster` | an LLM key and the cluster |
+| The agent on our own idea, for the post | `mediagen showcase` | an LLM key |
 | The whole walkthrough | [module-2-walkthrough.md](module-2-walkthrough.md) | |
 
 The deadline is 15 December 2026, 02:59. The part that needs the cluster is

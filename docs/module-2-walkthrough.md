@@ -156,6 +156,37 @@ Q4, Q5 and Q6 need no GPU at all. They are the verdicts of the judge, and
 they come from the LLM endpoint in a couple of minutes. Those three are the
 ones to run first, whatever else happens.
 
+## Learning in public: the agent on our own idea
+
+The homework asks for one more thing after the six questions: the agent
+should work on the idea of Homework 1, with the judge given our own brief,
+and the post should say something the judge caught or missed.
+
+That run is one command, and it needs no GPU:
+
+`@bash
+export MEDIAGEN_LLM_API_KEY=...
+mediagen showcase
+`@
+
+It judges the Nyeri card of the Module 1 run, the illustration in
+`data/own_runs/assets/o01/illustration.png`, against a brief built from the
+record of the origin, and writes the verdict to
+`docs/showcase.generated.md`.
+
+With a cluster, the agent makes the keyframe itself first:
+
+`@bash
+mediagen showcase --backend cluster
+`@
+
+That submits one Job, makes a keyframe from the origin's own prompt, and
+judges that one. The seconds it took are in the file, because they are the
+cost the post quotes.
+
+The line the post needs is in the file, under "The verdict", and the draft
+in [learning-in-public.md](learning-in-public.md) is where it goes.
+
 ## Cleaning up
 
 The homework's note is the important one: a forgotten endpoint bills while it

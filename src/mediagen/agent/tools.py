@@ -6,6 +6,8 @@ instructions:
 - start_endpoint and stop_endpoint: the GPU is acquired and released. The
   agent decides when, and an endpoint that is still running bills.
 - generate_image: one image from the GPU that is running.
+- view_image: the agent looks at the image it made, so a picture that does
+  not match the request is caught before it becomes a video.
 - generate_keyframe_options: up to MAX_OPTIONS images in one GPU start. More
   than that is refused before any GPU is touched.
 - review_image: the judge on one of this card's own options, once per image.
@@ -147,6 +149,32 @@ class MediaSession:
         for path, prompt in zip(paths, prompts):
             self.options.append((path, prompt))
         return paths
+
+    # -- looking -----------------------------------------------------------
+    def view_image(self, path: str) -> Any:
+        """Look at an image, so the agent can check it before the video.
+
+        This is the tool of lesson 2.2. The image model can ignore part of
+        the prompt, and an agent that never looks at its own image goes on
+        to make a video of the wrong picture: the course's own run made an
+        advertisement with a desk lamp, a window and a laptop, and no
+        person at all, because nobody looked.
+
+        The bytes go back to the model as well as the path, because a path
+        is not something a model can see.
+        """
+        from pydantic_ai import BinaryContent, ToolReturn
+
+        file = Path(path)
+        return ToolReturn(
+            return_value=f"Image {path} is attached",
+            content=[
+                BinaryContent(
+                    data=file.read_bytes(),
+                    media_type=f"image/{file.suffix.lstrip('.')}",
+                )
+            ],
+        )
 
     # -- the judge ----------------------------------------------------------
     async def review_image(self, ctx: RunContext[Card], image: str) -> Review:
