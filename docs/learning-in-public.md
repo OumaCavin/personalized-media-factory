@@ -232,6 +232,112 @@ https://github.com/OumaCavin/personalized-media-factory
 3. The post about what the judge caught, or missed, on your own idea.
 4. The post about the cost of one image, and how much of it is the start.
 
+## Module 3: the factory
+
+The Module 3 post is about a batch run that was interrupted and resumed,
+and the course's own template for it is in the homework instructions:
+
+@@@text
+Completed Module 3 of Production AI Agents for Generative Media!
+
+I generated personalized assets for <N> records over <J> jobs in parallel.
+One accepted asset cost $<X>. Preemptible saved $<Y> against on demand.
+I killed the run halfway and resumed it: <Z> finished items were regenerated.
+The setting that mattered most: <your 3.3 records per job setting>.
+
+My code: <LINK>
+
+@DataTalksClub @Nebius
+@@@
+
+This project runs the jobs on a national HPC cluster instead of on Nebius,
+so the ten preemptible Jobs are a Slurm job array with one shard per
+element. The cost figures are what the same billable time would cost at
+the published rate of a comparable GPU, which is an estimate and not an
+invoice, and the post says so.
+
+The numbers to fill in are in @@docs/homework-3-answers.generated.md@@, and
+they come from the run rather than from a prose.
+
+### LinkedIn
+
+@@@text
+Completed Module 3 of Production AI Agents for Generative Media!
+
+I made a batch of personalized assets and then killed it half way, on
+purpose. The GPU work is a Slurm job array on a national HPC cluster, one
+shard per element, so the "ten jobs in parallel" are five array elements
+each carrying its own records.
+
+  <N>          records
+  <J>          jobs, <P> of them working at the same time
+  $<C>         what the run cost
+  $<X>         what one accepted asset cost
+  $<Y>         what the preemptible rate saved against on demand
+  <Z>          items regenerated after the resume, out of <K> done before it
+
+Every job writes down what it finished after every record, and that log is
+the whole trick: a job that was killed is submitted again, asks the log
+what is already there, and makes nothing twice. <Z> is the number of
+things it made again, and it has to be zero.
+
+The assets are written under a name of their own and renamed into place,
+so a job that dies in the middle of a write never leaves a half file that
+the resume mistakes for a finished one.
+
+The run had limits: a spending limit, a timeout on every job, and a
+minimum acceptance rate. They are checked between records, because a
+record is the unit of work. The judge runs on the login node, because the
+compute nodes have no route out to the internet, and it writes its
+verdicts next to the assets while the run is still going: the acceptance
+rate is a limit of the run, not a report about it afterwards.
+
+My code: https://github.com/OumaCavin/personalized-media-factory
+
+@DataTalksClub @Nebius
+@@@
+
+### X
+
+@@@text
+Module 3 of Production AI Agents for Generative Media: a batch run that
+was killed half way and resumed without paying twice.
+
+Every job logs what it finished after every record. A killed job is
+submitted again, asks the log what is there, and makes nothing twice:
+<Z> items regenerated, out of <K> finished before the kill.
+
+The jobs are a Slurm array on a national HPC cluster, one shard per
+element. Cost figures are what the same billable time would cost at the
+published rate of a comparable GPU.
+
+<$X> per accepted asset. <$Y> saved by the preemptible rate.
+
+https://github.com/OumaCavin/personalized-media-factory
+
+@DataTalksClub @Nebius
+@@@
+
+### Short form
+
+@@@text
+Module 3 done. A batch run over parallel jobs, killed half way and
+resumed: the progress log of each job is what makes the resume free, and
+<Z> items were regenerated out of <K> finished before the kill. One
+accepted asset cost $<X>. Code:
+https://github.com/OumaCavin/personalized-media-factory
+@@@
+
+### The links to collect for Module 3
+
+1. The generated answers, @@docs/homework-3-answers.generated.md@@.
+2. The contact sheet of the records of the run, with the verdict of the
+   judge on each one.
+3. The post about the kill and the resume, with the number of items that
+   were made again.
+4. The post about the cost of one accepted asset, and about the shape of
+   the run that gave the lowest one.
+
 ## Rules
 
 - Tag `@DataTalksClub` and `@Nebius`.

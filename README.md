@@ -159,6 +159,42 @@ start. The answers are in
 [docs/module-2-homework.md](docs/module-2-homework.md), and the steps are in
 [docs/module-2-walkthrough.md](docs/module-2-walkthrough.md).
 
+## Module 3: the factory
+
+A batch of records is split over parallel jobs, one shard each, and every
+job writes down what it finished after every record. That log is what makes
+an interrupted run cheap: a job that is killed is submitted again, asks the
+log what is already there, and makes nothing twice.
+
+```text
+  200 records
+     |
+     v
+  +------------------------------------------------+
+  |  the plan        which record goes to which job    |
+  |  the log         one line per finished record      |
+  |  the limits      budget, timeout, acceptance rate  |
+  |  the judge       is this asset worth keeping       |
+  |  the summary     what it cost, and what it broke   |
+  +------------------------------------------------+
+     |
+     v
+  summary.json, and the ten answers of the homework
+```
+
+The plan is written before the run and says what the run will cost, made
+with the startup and the model loads of this project's own earlier run. The
+limits are checked between records, because a record is the unit of work.
+The judge cannot run on a compute node, so it runs on the login node and
+writes its verdicts next to the assets, and the worker reads them between
+records: the minimum acceptance rate is a limit of the run and not a
+report about it afterwards.
+
+On the cluster the jobs are a Slurm array: one element per shard, each
+element writing its own progress log. The answers are in
+[docs/module-3-homework.md](docs/module-3-homework.md), and the steps are in
+[docs/module-3-walkthrough.md](docs/module-3-walkthrough.md).
+
 ## Repository layout
 
 ```text
@@ -169,7 +205,8 @@ src/mediagen/          the package
   metrics.py            the metrics schema and the provenance rules
   costs.py              the fixed and marginal cost model
   spotprice.py          the live preemptible prices, read from the public API
-  cli.py                plan, analyze, report, compare, spot-price, agent, verify
+  cli.py                plan, analyze, report, compare, spot-price, agent,
+                        factory, verify
   agent/                Module 2: the agent, its tools and its judge
     card.py             the run's memory, and the rule that keeps a video
                         behind a review
@@ -181,6 +218,12 @@ src/mediagen/          the package
     cluster.py          the backend that turns a Slurm job into a GPU
     server.py           the endpoint: a GPU that waits for requests
     jobs.py             the GPU jobs: keyframe options, and one clip
+  factory/              Module 3: the batch factory
+    plan.py             which record goes to which job, and what it costs
+    events.py           the progress log: one line per finished record
+    limits.py           the budget, the timeout and the acceptance rate
+    quality.py          the judge of a run, and the verdicts it writes
+    summary.py          the summary of a run, and the answers of the homework
 data/
   origins.csv           the ten records
   reference_runs/       published course measurements, with provenance sidecars
@@ -193,15 +236,19 @@ scripts/                build the image, run the Job, re-derive the numbers
   run_pipeline_chui.sh  the KENET CHUI cluster batch job
   run_agent_job_chui.sh the agent's GPU job on the cluster: endpoint, options,
                         and one clip
+  run_factory_chui.sh   the batch factory: one array element per shard, with
+                        the resume
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  199 tests, including cross checks against published results
+tests/                  246 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
                             from each question to where it is answered
   module-2-walkthrough.md   the agent's homework as concrete steps
   module-2-homework.md      the six answers, and what each one was measured from
+  module-3-walkthrough.md   the factory's homework as concrete steps
+  module-3-homework.md      the ten answers, and the shape of the run behind them
   cost-model.md             the F/N + c derivation, sources and caveats
   capstone-proposal.md      the Module 1 capstone proposal
   learning-in-public.md     post drafts and the seven links to collect
@@ -225,6 +272,9 @@ python -m mediagen spot-price --platform gpu-h100-sxm --region eu-north1
 
 # 4. Check the repository against its own house rules.
 python -m mediagen verify
+
+# 5. Plan a batch run and see what it will cost. No GPU, no account.
+python -m mediagen factory plan --run-dir runs/demo --shards 5
 ```
 
 To make the assets for real:
