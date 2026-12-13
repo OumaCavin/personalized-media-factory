@@ -22,7 +22,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -374,12 +374,19 @@ def test_the_queue_time_is_taken_from_the_accounting_when_the_metadata_has_none(
     """
     submitted = "2026-11-29T11:25:10"
     started = "2026-11-29T16:04:52"
+    # The stamps are read in UTC, because the shell below is given TZ=UTC
+    # and the expectation has to be the one that shell arrives at. A naive
+    # timestamp would be read in the timezone of the machine that runs the
+    # test, and the same test passed in one country and failed in another.
     expected = int(
         (
-            datetime.fromisoformat(started) - datetime.fromisoformat(submitted)
+            datetime.fromisoformat(started).replace(tzinfo=timezone.utc)
+            - datetime.fromisoformat(submitted).replace(tzinfo=timezone.utc)
         ).total_seconds()
     )
-    start_epoch = int(datetime.fromisoformat(started).timestamp())
+    start_epoch = int(
+        datetime.fromisoformat(started).replace(tzinfo=timezone.utc).timestamp()
+    )
     out = _run_queue_seconds(
         tmp_path,
         submit_time="0",
