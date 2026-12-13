@@ -513,6 +513,13 @@ def run(
                     "so the stage runs again",
                     flush=True,
                 )
+            if stage in ("first_frame", "clip") and not video_records:
+                # A shard whose records are not animated does not load the
+                # clip model. The load is the most expensive second of the
+                # run, and paying it for nothing is the waste lesson 3.3 is
+                # about.
+                print(f"{stage}: no record of this shard is animated, skipping", flush=True)
+                continue
             executed.append(stage)
             breach = None
             if stage == "illustration":
