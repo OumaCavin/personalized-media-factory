@@ -254,6 +254,36 @@ else
   log "WARNING: continues and the model load is the judge."
 fi
 
+# The weights are checked before the job starts, because a job that discovers
+# they are missing discovers it four minutes into the illustration stage,
+# after the retry storm that a missing cache causes.
+#
+# The check touches no network: a compute node cannot ask the Hub anything,
+# and the answer it can give is the one that matters, which is whether the
+# cache on scratch holds the checkpoints the stages are about to load.
+check_model_cache() {
+  local status=0
+  python "${REPO_DIR}/scripts/fetch_weights.py" --check-only || status=$?
+  if [ "${status}" -eq 4 ]; then
+    fail "the model weights are not in ${HUGGINGFACE_HUB_CACHE:-the Hugging Face cache}"
+    fail "the compute nodes of this cluster have no route out to the internet, so"
+    fail "the weights have to be fetched on the login node before the job is"
+    fail "submitted:"
+    fail "  cd ${REPO_DIR}"
+    fail "  source ${ENV_FILE}"
+    fail "  python scripts/fetch_weights.py"
+    exit 1
+  fi
+  if [ "${status}" -ne 0 ]; then
+    log "WARNING: the model cache check could not be answered (exit status ${status}),"
+    log "WARNING: so the cache was not confirmed. The stages load the weights from"
+    log "WARNING: the cache and name the file that is missing if they are not there."
+  fi
+  return 0
+}
+
+check_model_cache
+
 # --------------------------------------------------------------------------
 # The work
 # --------------------------------------------------------------------------
