@@ -285,22 +285,23 @@ the per call API price. [cost-model.md](cost-model.md) derives all three.
 
 The form is at
 [courses.datatalks.club](https://courses.datatalks.club/production-ai-agents-generative-media/homework/module1)
-and the deadline is **8 December 2026 at 02:59** in your account timezone. It
-was 1 December and was extended, so there is room to submit early and to
-improve the repository afterwards. The form does not accept late homework
-once it closes, which is the only reason to hurry.
+and the deadline is **12 December 2026 at 02:59** in your account timezone. It
+was 1 December, it was 8 December, and it was extended again, so there is
+room to submit early and to improve the repository afterwards. The form does
+not accept late homework once it closes, which is the only reason to hurry.
+This homework was submitted and scored: **7 of 7**, every question of the
+form marked correct.
 
 The rest of the course, from the same page, all in your account timezone:
 
 | Module or project | Deadline |
 | --- | --- |
-| Module 1: Make it work | 8 December 2026, 02:59 |
-| Module 2: Make it intelligent | 15 December 2026, 02:59 |
-| Module 3: Make it scale | 22 December 2026, 02:59 |
+| Module 1: Make it work | 12 December 2026, 02:59 |
+| Module 2: Media Agent | 15 December 2026, 02:59 |
+| Module 3: Factory Scale Challenge | 22 December 2026, 02:59 |
 | Module 4: Make it production ready | 28 December 2026, 02:59 |
-| Capstone, attempt 0 | 8 January 2027, 02:59 |
-| Capstone, attempt 1 | 16 January 2027, 02:59 |
-| Capstone, attempt 2 | 30 January 2027, 02:59 |
+| Capstone project, attempt 1 | 16 January 2027, 02:59 |
+| Capstone project, attempt 2 | 30 January 2027, 02:59 |
 
 The platform page shows these in the timezone it detects, which is the same
 moment one to three hours earlier than the account timezone.

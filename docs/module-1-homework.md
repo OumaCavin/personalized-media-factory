@@ -2,7 +2,10 @@
 
 **Course:** Production AI Agents for Generative Media (DataTalks.Club and Nebius)
 **Module:** 1, Make it work
-**Deadline:** 8 December 2026, 02:59 (account timezone). It was 1 December and was extended
+**Deadline:** 12 December 2026, 02:59 (account timezone). It was 1 December, then
+8 December, and was extended again
+**Score:** 7 of 7. Every question of the form was marked correct (the course
+platform, 13 December 2026)
 
 ## Which questions are being answered
 

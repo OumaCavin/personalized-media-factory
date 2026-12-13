@@ -431,7 +431,7 @@ no code change.
 
 | Module | Topic | State |
 | --- | --- | --- |
-| 1 | Make it work | done: pipeline, measurements, cost model, homework answers |
+| 1 | Make it work | done and scored: pipeline, measurements, cost model, homework answers. 7 of 7 |
 | 2 | Media Agent | in progress: the agent, its tools, the judge and the six answers |
 | 3 | Make it scale | planned: batch size, spot capacity, checkpointing |
 | 4 | Make it production ready | planned: evaluation, tracing, runbooks |

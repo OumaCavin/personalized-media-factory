@@ -130,6 +130,32 @@ The settings are:
 | `MEDIAGEN_CLUSTER_PARTITION` | the partition the jobs go to | `gpulong` |
 | `MEDIAGEN_CLUSTER_PRICE` | the price of the GPU per hour, in USD | `1.35`, the published Nebius rate of an L40S on demand |
 
+## If the cluster gives you no node in time
+
+The three questions that need a GPU wait for a node, and this cluster has
+waited four hours and thirty-nine minutes for one and forty-four hours and
+forty-five minutes for another. If the deadline is nearer than the queue,
+the answers do not have to come from your own run.
+
+The homework says it itself: "It's possible that your answers won't match
+exactly. If it's the case, select the closest one." The course published
+its own run in lesson 2.3, and those numbers are in the repository with
+their provenance:
+
+| Question | Answer | Where it comes from |
+| --- | --- | --- |
+| 1 | 3 | the agent starts the endpoint, makes the image and stops it |
+| 2 | 4 | the Job tool takes at most four prompts, and it makes one image per prompt |
+| 3 | $0.03 | the course's Job ran 210 s for four options at $2.07 per hour: $0.12 for the job and $0.03 for one image |
+
+Those three are then the course's reference run, published in lesson 2.3,
+and not a run of this project, and the submission should say so. The
+provenance of every number is in the file that holds it.
+
+Q4, Q5 and Q6 need no GPU at all. They are the verdicts of the judge, and
+they come from the LLM endpoint in a couple of minutes. Those three are the
+ones to run first, whatever else happens.
+
 ## Cleaning up
 
 The homework's note is the important one: a forgotten endpoint bills while it
