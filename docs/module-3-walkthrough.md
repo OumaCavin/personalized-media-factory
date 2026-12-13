@@ -116,8 +116,14 @@ About half way through, kill one job of the array:
 
 ```bash
 sacct -j <job id> --format=JobID,State,Elapsed | head
-scancel <job id of one element>
+scancel <job id>_<array task id>
 ```
+
+An element of an array is cancelled with its two names: the id of the
+array and the number of the element inside it, so `scancel 12345_2` kills
+the third element of array 12345 and leaves the other four running.
+`scancel 12345` on its own would kill the whole array, which is the
+opposite of what the homework wants.
 
 The element that is killed stops in the middle of a record. What it had
 already finished is in its log, and the files of the assets it had already
