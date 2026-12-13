@@ -185,18 +185,43 @@ it from, and a number that was typed in by hand would be a number nobody
 can check. The command above writes it, and the ten answers come with it.
 
 What can be said now, from the numbers this project already measured, is
-the shape of the answers:
+the prediction of the run. The plan of the default shape, five jobs over
+the ten origins with every record animated, is this, and it is the number
+the plan writes down before the launch:
 
-- Q1 has two halves. The predicted half is a prediction from the
-  measurements above. The actual half is the clock of the run.
-- Q7 is decided by the cost of the shapes of the run, and the answer of
-  this project is the shape with the fewest jobs, because the fixed part
-  of a job is paid once per job. The wall clock is the other half of the
-  same trade, and the summary carries it next to the price.
-- Q10 compares the median of this project's Module 1 run with the median
-  of the run of this module, and both are medians of the same stage, so
-  the difference is a difference between two runs and not between two
-  stages.
+| Quantity | Predicted | Where it comes from |
+| --- | --- | --- |
+| Wall clock of the run | 17.2 min | the slowest of the five jobs |
+| Billable time | 1.4297 node hours | the five jobs together |
+| Total cost | $0.9293 | at the preemptible rate of $0.65 per hour |
+| The same time on demand | $1.9301 | at $1.35 per hour |
+| What the preemptible rate saved | $1.0008 | the difference of the two |
+
+The first half of Q1 is the first row of that table, and the other half is
+the clock of the run.
+
+**Q7 is decided by the cost model, and the answer is a number.** The
+summary computes the cost of an accepted asset for every shape of the run,
+and the cheapest one is the shape with the fewest jobs, because the startup
+and the model loads are paid once per job:
+
+| Shape | Records per job | Wall clock | Cost per accepted asset |
+| --- | --- | --- | --- |
+| All records in one Job | 10 | 42.3 min | $0.022895 |
+| Several records per Job, two Jobs | 5 | 26.6 min | $0.028785 |
+| Several records per Job, five Jobs | 2 | 17.2 min | $0.046465 |
+| One record per Job, ten Jobs | 1 | 14.0 min | $0.075935 |
+
+So the answer to Q7 is **all records in a Job share one model load**, and
+the other half of the trade is the wall clock: the cheapest shape is the
+longest one, and the parallelism is what keeps the run inside the timeout
+of the job. That is the choice the homework leaves open, and this project
+makes it with the numbers in the table above.
+
+The remaining six answers need the run: the actual wall clock, the actual
+cost, the cost per accepted asset, what the preemptible rate saved on it,
+the peak number of jobs, the pass rate of the judge, and the median times
+of the run next to the medians of Module 1.
 
 ## Learning in public
 

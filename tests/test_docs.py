@@ -21,6 +21,7 @@ README = REPO_ROOT / "README.md"
 HOMEWORK = REPO_ROOT / "docs" / "module-1-homework.md"
 COST_MODEL = REPO_ROOT / "docs" / "cost-model.md"
 WALKTHROUGH = REPO_ROOT / "docs" / "module-1-walkthrough.md"
+MODULE3_HOMEWORK = REPO_ROOT / "docs" / "module-3-homework.md"
 
 PRICE_PER_HOUR = 4.50
 STARTUP_S = 157.7
@@ -706,3 +707,62 @@ def test_the_fixed_share_quoted_in_the_documents_is_the_one_the_engine_computes(
     for n in (10, 1000):
         share = 100 * (analysis.fixed_usd / n) / analysis.cost_by_n[n]
         assert f"{share:.1f}%" in README.read_text(encoding="utf-8")
+
+
+def _factory_plan():
+    """The plan of the default shape of the Module 3 run."""
+    from mediagen.factory.plan import (
+        build_plan,
+        measurements_from_metrics,
+    )
+
+    return build_plan(
+        REPO_ROOT / "data" / "origins.csv",
+        [f"o{number:02d}" for number in range(1, 11)],
+        "factory",
+        shards=5,
+        video_count=10,
+        measurements=measurements_from_metrics(OWN_RUNS[-1]),
+    )
+
+
+def test_the_module3_homework_quotes_the_prediction_of_the_plan():
+    """The prediction in the homework document is the one the plan computes.
+
+    The first half of the first question of the homework is that
+    prediction, so a number that drifts out of the document is a number
+    that would be wrong in the form.
+    """
+    from mediagen.factory.plan import predict
+
+    prediction = predict(_factory_plan())
+    text = MODULE3_HOMEWORK.read_text(encoding="utf-8")
+    assert f"{prediction['predicted_wall_min']} min" in text
+    assert f"${prediction['predicted_cost_usd']:.4f}" in text
+    assert f"${prediction['predicted_cost_at_on_demand_usd']:.4f}" in text
+    assert f"${prediction['predicted_saved_vs_on_demand_usd']:.4f}" in text
+
+
+def test_the_module3_homework_quotes_every_shape_of_the_run():
+    """The seventh question is answered with the cost of every shape.
+
+    The answer is a number and not an opinion, so the document has to
+    carry the whole table and not only the row that was picked.
+    """
+    from mediagen.factory.plan import compare_configs
+
+    text = MODULE3_HOMEWORK.read_text(encoding="utf-8")
+    for row in compare_configs(_factory_plan()):
+        assert f"${row['cost_per_accepted_asset_usd']:.6f}" in text
+        assert f"{row['predicted_wall_min']} min" in text
+
+
+def test_the_module3_homework_names_the_measurement_it_predicts_with():
+    """A prediction is made of measurements, and the document says which."""
+    from mediagen.factory.plan import measurements_from_metrics
+
+    measurements = measurements_from_metrics(OWN_RUNS[-1])
+    text = MODULE3_HOMEWORK.read_text(encoding="utf-8")
+    assert f"{measurements.startup_s:.0f}" in text
+    assert f"{measurements.clip_load_s}" in text
+    assert f"{measurements.clip_median_s}" in text
