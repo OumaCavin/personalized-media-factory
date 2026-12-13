@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import time
 from datetime import datetime, timezone
@@ -255,9 +256,31 @@ def stage_copy(source: Path, target: Path) -> None:
     Object storage mounts do not support the seeking writes that MP4 and WAV
     writers do, so those files are written to local disk first and copied over
     once they are complete.
+
+    The copy lands under a name of its own and is then renamed over the
+    target, so the target either is not there or is the whole file. A job
+    that is killed in the middle of a copy leaves the name of its own
+    behind, and a resumed job does not mistake a half written file for a
+    finished one.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)
+    temporary = target.with_name(target.name + ".part")
+    shutil.copyfile(source, temporary)
+    os.replace(temporary, target)
+
+
+def _atomic_save(target: Path, write):
+    """Write a file in a way that a killed job cannot leave half of.
+
+    The file is written under a name of its own and then renamed over the
+    target. A resumed job skips a record when its file is there, so a half
+    written file that was taken for a finished one would leave a truncated
+    asset in the run and count it as done.
+    """
+    temporary = target.with_name(target.name + ".part")
+    result = write(temporary)
+    os.replace(temporary, target)
+    return result
 
 
 def _stage_record_path(out: Path, stage: str) -> Path:
@@ -302,6 +325,15 @@ def run(
     startup_s: float | None = None,
     resume: bool = False,
     cpu_offload: bool = False,
+    events_path: str | Path | None = None,
+    attempt: int = 1,
+    shard: int = -1,
+    budget_usd: float = 0.0,
+    timeout_s: float = 0.0,
+    price_per_hour: float = 1.35,
+    min_acceptance_rate: float = 0.0,
+    video_sample: str | None = None,
+    verdicts_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Run the pipeline and write the metrics.
 
@@ -369,6 +401,8 @@ def run(
             },
             "records": str(records_path),
             "run_id": run_id,
+            "shard": shard,
+            "attempt": attempt,
         },
         provenance=provenance,
     )
@@ -419,9 +453,56 @@ def run(
     # its outputs are already on disk is not in this list.
     executed: list[str] = []
 
+    # The progress log of the run.
+    #
+    # It is what makes a resumed run cheap: a record that is already in the
+    # log is not made again, and the seconds it took are read back from the
+    # log, so the metrics of the resumed run describe the whole run and not
+    # only the part of it that was left.
+    events = None
+    if events_path is not None:
+        from mediagen.factory.events import EventLog
+
+        events = EventLog(events_path)
+        print(f"events: {events_path} ({len(events.events)} already there)", flush=True)
+
+    # The startup of the machine is paid once per job, so it is logged with
+    # its own stage. The job that is submitted by hand cannot know it, and
+    # the script that submits it measures it.
+    if events is not None and startup_s is not None:
+        _log_fixed(events, document, "startup", float(startup_s))
+
+    # The limits of the run, and the clock they are measured against.
+    guard = {
+        "started": started,
+        "budget_usd": budget_usd,
+        "timeout_s": timeout_s,
+        "price_per_hour": price_per_hour,
+        "min_acceptance_rate": min_acceptance_rate,
+        "verdicts_path": str(verdicts_path or (out / "verdicts.jsonl")),
+    }
+
+    # The records that are animated.
+    #
+    # A batch of two hundred records does not need two hundred clips: the
+    # video is expensive and the course asks for a sample of it, picked with
+    # a fixed seed. The sample is given by its record ids, and the stages
+    # that make a video are given only the records of the sample.
+    video_records = records
+    if video_sample:
+        wanted = {
+            part.strip() for part in str(video_sample).split(",") if part.strip()
+        }
+        video_records = [record for record in records if record.id in wanted]
+        print(
+            f"video sample: {len(video_records)} of {len(records)} records are animated",
+            flush=True,
+        )
+
     try:
         for stage in steps:
-            if resume and _stage_is_complete(out, records, stage):
+            stage_records = records if stage == "illustration" else video_records
+            if resume and _stage_is_complete(out, stage_records, stage):
                 saved = _load_stage_record(out, stage)
                 if saved is not None:
                     document["steps"][stage] = saved
@@ -433,12 +514,20 @@ def run(
                     flush=True,
                 )
             executed.append(stage)
+            breach = None
             if stage == "illustration":
-                _run_illustration_stage(records, out, document)
+                breach = _run_illustration_stage(records, out, document, events, guard)
             elif stage == "first_frame":
-                _run_first_frame_stage(records, out, document, profile.video)
+                breach = _run_first_frame_stage(
+                    video_records, out, document, profile.video, events, guard
+                )
             else:
-                _run_clip_stage(records, out, document, profile, cpu_offload)
+                breach = _run_clip_stage(
+                    video_records, out, document, profile, cpu_offload, events, guard
+                )
+            if breach:
+                document["stop_reason"] = breach
+                break
             _save_stage_record(out, stage, document["steps"][stage])
         document["status"] = "completed"
     except Exception as exc:
@@ -472,9 +561,124 @@ def run(
     return document
 
 
+def _limit_breach(events: Any, guard: dict[str, Any]) -> str | None:
+    """Why the run has to stop now, if it does.
+
+    The limits are checked between records, because a record is the unit of
+    work: a run that stops in the middle of one throws away the work it
+    did. The cost is what the log says was spent, at the price of the GPU
+    that spent it.
+
+    The acceptance rate is the limit that needs something from outside the
+    job. The judge cannot run on a compute node, because the compute nodes
+    have no route out to the internet, so it runs on the login node and
+    writes its verdicts next to the assets. The worker reads them between
+    records, and stops when the share of accepted assets falls under the
+    limit.
+    """
+    if events is None:
+        return None
+    from mediagen.factory.limits import Limits
+
+    started = guard["started"]
+    budget_usd = guard["budget_usd"]
+    timeout_s = guard["timeout_s"]
+    price_per_hour = guard["price_per_hour"]
+    min_acceptance_rate = guard.get("min_acceptance_rate", 0.0)
+    verdicts_path = guard.get("verdicts_path")
+
+    spent = sum(event.seconds for event in events.events if event.ok)
+    cost = spent / 3600 * price_per_hour
+    elapsed = time.perf_counter() - started
+
+    accepted = 0
+    produced = 0
+    if min_acceptance_rate > 0 and verdicts_path is not None:
+        from mediagen.factory.quality import read_verdicts
+
+        verdicts = read_verdicts(Path(verdicts_path).parent)
+        produced = len(verdicts)
+        accepted = sum(1 for verdict in verdicts.values() if verdict == "PASS")
+
+    limits = Limits(
+        budget_usd=budget_usd,
+        timeout_s=timeout_s,
+        min_acceptance_rate=min_acceptance_rate,
+    )
+    breach = limits.check(cost, elapsed, accepted, produced)
+    if breach is None:
+        return None
+    from mediagen.factory.events import Event
+
+    events.append(
+        Event(
+            record_id="",
+            stage="limit",
+            status="failed",
+            error=breach.message,
+        )
+    )
+    print(f"STOP: {breach.message}", flush=True)
+    return breach.message
+
+
+def _asset_entry(out: Path, record: Origin, target: Path) -> dict[str, Any]:
+    """What the metrics file says about one asset."""
+    return {
+        "id": record.id,
+        "file": str(target.relative_to(out)),
+        "bytes": target.stat().st_size,
+        "sha256": _sha256(target),
+    }
+
+
+def _log_fixed(events: Any, document: dict[str, Any], stage: str, seconds: float) -> None:
+    """Log the seconds a job spent before it made any asset.
+
+    The startup of the machine and the loading of the weights are paid once
+    per job and not once per record. A summary that only added up the record
+    stages would leave the most expensive part of a small run out of the
+    bill, and the cost of an asset would be too low by a third.
+    """
+    if events is None:
+        return
+    from mediagen.factory.events import Event
+
+    events.append(
+        Event(
+            record_id="",
+            stage=stage,
+            seconds=seconds,
+            run_id=str(document.get("config", {}).get("run_id") or ""),
+            shard=int(document.get("config", {}).get("shard", -1)),
+            attempt=int(document.get("config", {}).get("attempt", 1)),
+        )
+    )
+
+
+def _already_done(events: Any, record: Origin, stage: str, target: Path) -> float | None:
+    """The seconds this record took last time, if it is already done.
+
+    A record is done when the log says it finished at this stage and the
+    file is on disk. Both are needed: the log can survive a file that was
+    removed, and a file can survive a run that was killed before it wrote
+    the log.
+    """
+    if events is None:
+        return None
+    previous = events.done(record.id, stage)
+    if previous is None or not target.is_file():
+        return None
+    return previous.seconds
+
+
 def _run_illustration_stage(
-    records: list[Origin], out: Path, document: dict[str, Any]
-) -> None:
+    records: list[Origin],
+    out: Path,
+    document: dict[str, Any],
+    events: Any = None,
+    guard: dict[str, Any] | None = None,
+) -> str | None:
     import torch
 
     step = document["steps"]["illustration"]
@@ -482,11 +686,18 @@ def _run_illustration_stage(
     pipe = load_sana_pipeline()
     step["load_s"] = round(time.perf_counter() - load_started, 3)
     print(f"illustration model loaded in {step['load_s']} s", flush=True)
+    _log_fixed(events, document, "load_illustration", step["load_s"])
 
     for record in records:
         folder = out / "cards" / record.id
         folder.mkdir(parents=True, exist_ok=True)
         target = folder / "illustration.png"
+        seconds = _already_done(events, record, "illustration", target)
+        if seconds is not None:
+            step["latency_s"][record.id] = seconds
+            document["assets"].append(_asset_entry(out, record, target))
+            print(f"illustration {record.id} already done, skipping", flush=True)
+            continue
         started = time.perf_counter()
         generator = torch.Generator(device="cuda").manual_seed(record.seed)
         image = pipe(
@@ -497,25 +708,43 @@ def _run_illustration_stage(
             guidance_scale=IMAGE_SETTINGS.guidance_scale,
             generator=generator,
         ).images[0]
-        image.save(target)
-        _record_step(step, record.id, time.perf_counter() - started)
-        document["assets"].append(
-            {
-                "id": record.id,
-                "file": str(target.relative_to(out)),
-                "bytes": target.stat().st_size,
-                "sha256": _sha256(target),
-            }
-        )
+        _atomic_save(target, image.save)
+        elapsed = time.perf_counter() - started
+        _record_step(step, record.id, elapsed)
+        document["assets"].append(_asset_entry(out, record, target))
+        if events is not None:
+            from mediagen.factory.events import Event
+
+            events.append(
+                Event(
+                    record_id=record.id,
+                    stage="illustration",
+                    seconds=elapsed,
+                    files=[str(target.relative_to(out))],
+                    run_id=str(document.get("config", {}).get("run_id") or ""),
+                    shard=int(document.get("config", {}).get("shard", -1)),
+                    attempt=int(document.get("config", {}).get("attempt", 1)),
+                )
+            )
         print(f"illustration {record.id} {step['latency_s'][record.id]} s", flush=True)
+        if guard is not None:
+            breach = _limit_breach(events, guard)
+            if breach:
+                return breach
 
     del pipe
     torch.cuda.empty_cache()
+    return None
 
 
 def _run_first_frame_stage(
-    records: list[Origin], out: Path, document: dict[str, Any], video: VideoSettings
-) -> None:
+    records: list[Origin],
+    out: Path,
+    document: dict[str, Any],
+    video: VideoSettings,
+    events: Any = None,
+    guard: dict[str, Any] | None = None,
+) -> str | None:
     step = document["steps"]["first_frame"]
     for record in records:
         folder = out / "cards" / record.id
@@ -523,9 +752,38 @@ def _run_first_frame_stage(
         if not source.is_file():
             raise FileNotFoundError(f"missing illustration for {record.id}")
         target = folder / "first_frame.png"
-        seconds = make_first_frame(source, target, video.width, video.height)
+        seconds = _already_done(events, record, "first_frame", target)
+        if seconds is not None:
+            step["latency_s"][record.id] = seconds
+            print(f"first frame {record.id} already done, skipping", flush=True)
+            continue
+        seconds = _atomic_save(
+            target,
+            lambda temporary: make_first_frame(
+                source, temporary, video.width, video.height
+            ),
+        )
         _record_step(step, record.id, seconds)
+        if events is not None:
+            from mediagen.factory.events import Event
+
+            events.append(
+                Event(
+                    record_id=record.id,
+                    stage="first_frame",
+                    seconds=seconds,
+                    files=[str(target.relative_to(out))],
+                    run_id=str(document.get("config", {}).get("run_id") or ""),
+                    shard=int(document.get("config", {}).get("shard", -1)),
+                    attempt=int(document.get("config", {}).get("attempt", 1)),
+                )
+            )
+        if guard is not None:
+            breach = _limit_breach(events, guard)
+            if breach:
+                return breach
     print(f"first frame: {step['median_s']} s median", flush=True)
+    return None
 
 
 def _run_clip_stage(
@@ -534,7 +792,9 @@ def _run_clip_stage(
     document: dict[str, Any],
     profile: RunProfile,
     cpu_offload: bool = False,
-) -> None:
+    events: Any = None,
+    guard: dict[str, Any] | None = None,
+) -> str | None:
     import torch
     from PIL import Image
 
@@ -544,6 +804,7 @@ def _run_clip_stage(
     pipe = load_wan_pipeline(profile, cpu_offload=cpu_offload)
     step["load_s"] = round(time.perf_counter() - load_started, 3)
     print(f"clip model loaded in {step['load_s']} s", flush=True)
+    _log_fixed(events, document, "load_clip", step["load_s"])
 
     # The A14B model is a mixture of two experts and takes a second guidance
     # scale for the low noise one. The TI2V-5B model is a single expert and the
@@ -557,6 +818,12 @@ def _run_clip_stage(
         if not first_frame.is_file():
             raise FileNotFoundError(f"missing first frame for {record.id}")
         target = folder / "clip.mp4"
+        seconds = _already_done(events, record, "clip", target)
+        if seconds is not None:
+            step["latency_s"][record.id] = seconds
+            document["assets"].append(_asset_entry(out, record, target))
+            print(f"clip {record.id} already done, skipping", flush=True)
+            continue
         started = time.perf_counter()
         # The pipeline takes a decoded image, not a path. Its video processor
         # inherits the VAE image processor, which accepts a PIL image, a numpy
@@ -581,19 +848,32 @@ def _run_clip_stage(
         _export_video(frames, staged, video.fps)
         stage_copy(staged, target)
         staged.unlink(missing_ok=True)
-        _record_step(step, record.id, time.perf_counter() - started)
-        document["assets"].append(
-            {
-                "id": record.id,
-                "file": str(target.relative_to(out)),
-                "bytes": target.stat().st_size,
-                "sha256": _sha256(target),
-            }
-        )
+        elapsed = time.perf_counter() - started
+        _record_step(step, record.id, elapsed)
+        document["assets"].append(_asset_entry(out, record, target))
+        if events is not None:
+            from mediagen.factory.events import Event
+
+            events.append(
+                Event(
+                    record_id=record.id,
+                    stage="clip",
+                    seconds=elapsed,
+                    files=[str(target.relative_to(out))],
+                    run_id=str(document.get("config", {}).get("run_id") or ""),
+                    shard=int(document.get("config", {}).get("shard", -1)),
+                    attempt=int(document.get("config", {}).get("attempt", 1)),
+                )
+            )
         print(f"clip {record.id} {step['latency_s'][record.id]} s", flush=True)
+        if guard is not None:
+            breach = _limit_breach(events, guard)
+            if breach:
+                return breach
 
     del pipe
     torch.cuda.empty_cache()
+    return None
 
 
 def _export_video(frames, path: Path, fps: int) -> None:
@@ -648,6 +928,57 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="keep the model on the CPU and move it to the GPU part by part",
     )
+    parser.add_argument(
+        "--events",
+        default=None,
+        help="the progress log of the run: one line per finished record",
+    )
+    parser.add_argument(
+        "--attempt",
+        type=int,
+        default=1,
+        help="which attempt of the run this is, for the resume proof",
+    )
+    parser.add_argument(
+        "--shard",
+        type=int,
+        default=-1,
+        help="which shard of the run this job is responsible for",
+    )
+    parser.add_argument(
+        "--budget-usd",
+        type=float,
+        default=0.0,
+        help="the run stops when it has spent this much",
+    )
+    parser.add_argument(
+        "--timeout-s",
+        type=float,
+        default=0.0,
+        help="the run stops when it has taken this long",
+    )
+    parser.add_argument(
+        "--price-per-hour",
+        type=float,
+        default=1.35,
+        help="the price of the GPU per hour, in USD, for the spending limit",
+    )
+    parser.add_argument(
+        "--min-acceptance-rate",
+        type=float,
+        default=0.0,
+        help="the run stops when the judge accepts less than this percent",
+    )
+    parser.add_argument(
+        "--video-sample",
+        default=None,
+        help="the record ids that are animated, comma separated",
+    )
+    parser.add_argument(
+        "--verdicts",
+        default=None,
+        help="the file the judge writes its verdicts to, when it runs elsewhere",
+    )
     return parser
 
 
@@ -674,6 +1005,15 @@ def main(argv: list[str] | None = None) -> int:
         startup_s=args.startup_s,
         resume=args.resume,
         cpu_offload=args.cpu_offload,
+        events_path=args.events,
+        attempt=args.attempt,
+        shard=args.shard,
+        budget_usd=args.budget_usd,
+        timeout_s=args.timeout_s,
+        price_per_hour=args.price_per_hour,
+        min_acceptance_rate=args.min_acceptance_rate,
+        video_sample=args.video_sample,
+        verdicts_path=args.verdicts,
     )
     return 0
 
