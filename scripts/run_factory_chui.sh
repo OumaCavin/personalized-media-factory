@@ -77,6 +77,7 @@ TIMEOUT_S="${TIMEOUT_S:-0}"
 MIN_ACCEPTANCE="${MIN_ACCEPTANCE:-0}"
 PRICE_PER_HOUR="${PRICE_PER_HOUR:-0.65}"
 VIDEO_SAMPLE="${VIDEO_SAMPLE:-}"
+PROFILE="${PROFILE:-l40s}"
 RESUBMIT_ATTEMPTS="${RESUBMIT_ATTEMPTS:-3}"
 RESUBMIT_ATTEMPT="${RESUBMIT_ATTEMPT:-1}"
 
@@ -143,6 +144,7 @@ JOB_STARTED="$(date +%s)"
 
 log "run id: ${RUN_ID}"
 log "shard: ${SHARD}"
+log "profile: ${PROFILE}"
 log "repository: ${REPO_DIR}"
 log "run directory: ${RUN_DIR}"
 
@@ -295,6 +297,7 @@ ARGS=(
   --records "${SHARD_CSV}"
   --out "${RUN_DIR}/shard-${SHARD}"
   --run-id "${RUN_ID}"
+  --profile "${PROFILE}"
   --shard "${SHARD}"
   --attempt "${ATTEMPT}"
   --events "${EVENTS}"

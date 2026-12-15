@@ -70,6 +70,8 @@ The array is the shape of the homework: ten preemptible Jobs in parallel
 there, one array element per shard here. Each element
 
 - asks for one GPU and one L40S,
+- runs the `l40s` profile, because the clip model has to fit the card and the
+  H100 clip model asks for 80 GB while these cards have 48,
 - reads the shard of records it is responsible for,
 - writes its own progress log, `shard-N.events.jsonl`,
 - writes its assets into `shard-N/cards/<record>/`,

@@ -264,9 +264,20 @@ def stage_copy(source: Path, target: Path) -> None:
     finished one.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(target.name + ".part")
+    temporary = _temporary_path(target)
     shutil.copyfile(source, temporary)
     os.replace(temporary, target)
+
+
+def _temporary_path(target: Path) -> Path:
+    """The name a file is written under before it is renamed into place.
+
+    The extension stays at the end, because the writers of images and of
+    video read the format out of it. A name that ends in ".part" is a name
+    that PIL cannot read a format from, and the write fails with "unknown
+    file extension" before the first byte is written.
+    """
+    return target.with_name(f"{target.stem}.part{target.suffix}")
 
 
 def _atomic_save(target: Path, write):
@@ -277,7 +288,7 @@ def _atomic_save(target: Path, write):
     written file that was taken for a finished one would leave a truncated
     asset in the run and count it as done.
     """
-    temporary = target.with_name(target.name + ".part")
+    temporary = _temporary_path(target)
     result = write(temporary)
     os.replace(temporary, target)
     return result
@@ -298,6 +309,17 @@ def _save_stage_record(out: Path, stage: str, step: dict[str, Any]) -> None:
     path = _stage_record_path(out, stage)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(step, indent=2) + "\n", encoding="utf-8")
+
+
+def card_fits(profile: RunProfile, vram_gb: float) -> bool:
+    """Whether the card in the machine can run this profile.
+
+    The clip model decides the card, and a profile that does not fit is a
+    mistake the profile itself prevents. A card that is asked to run the
+    H100 path on 48 GB fails inside the model load, with a CUDA error that
+    names neither the model nor the card, and the run is over.
+    """
+    return vram_gb >= profile.min_vram_gb
 
 
 def _load_stage_record(out: Path, stage: str) -> dict[str, Any] | None:
@@ -446,6 +468,15 @@ def run(
         }
         if torch.cuda.is_available():
             document["env"]["device"] = torch.cuda.get_device_name(0)
+            total_gb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+            document["env"]["vram_gb"] = round(total_gb, 1)
+            if not card_fits(profile, total_gb):
+                raise SystemExit(
+                    f"the {profile.clip_model.key} clip model of the {profile.key} "
+                    f"profile needs {profile.min_vram_gb} GB of VRAM and this card "
+                    f"has {total_gb:.1f} GB. Use the profile that matches the card, "
+                    f"for example --profile l40s on an L40S."
+                )
     except Exception as exc:  # pragma: no cover - torch is absent off-GPU
         document["env"] = {"error": repr(exc)}
 

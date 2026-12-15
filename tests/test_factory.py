@@ -572,7 +572,58 @@ def test_an_asset_is_written_in_a_way_that_a_kill_cannot_leave_half_of(tmp_path)
     target = tmp_path / "illustration.png"
     worker._atomic_save(target, lambda temporary: temporary.write_bytes(b"complete"))
     assert target.read_bytes() == b"complete"
-    assert list(tmp_path.glob("*.part")) == []
+    assert list(tmp_path.glob("*.part*")) == []
+
+
+def test_the_temporary_name_keeps_the_extension(tmp_path):
+    """The writers of images and of video read the format out of it.
+
+    A name that ends in ".part" is a name that PIL cannot read a format
+    from, and the write fails before the first byte is written. Every
+    shard of the first batch run died there.
+    """
+    from mediagen import worker
+
+    assert (
+        worker._temporary_path(tmp_path / "illustration.png").name
+        == "illustration.part.png"
+    )
+    assert worker._temporary_path(tmp_path / "clip.mp4").name == "clip.part.mp4"
+
+
+def test_an_image_is_written_through_the_atomic_save(tmp_path):
+    """The whole path, with the writer that failed on the cluster."""
+    image_module = pytest.importorskip("PIL.Image")
+    from mediagen import worker
+
+    target = tmp_path / "illustration.png"
+    image = image_module.new("RGB", (8, 8), "red")
+    worker._atomic_save(target, image.save)
+    with image_module.open(target) as saved:
+        assert saved.size == (8, 8)
+        assert saved.format == "PNG"
+
+
+def test_a_profile_that_does_not_fit_the_card_is_refused():
+    """The clip model decides the card, and the card has to hold it.
+
+    The H100 path needs 80 GB and the cards of this cluster have 48, so a
+    run that asks for the wrong profile fails inside the model load with a
+    CUDA error that names neither the model nor the card.
+    """
+    from mediagen import worker
+    from mediagen.specs import PROFILES
+
+    assert worker.card_fits(PROFILES["l40s"], 46.0) is True
+    assert worker.card_fits(PROFILES["h100"], 46.0) is False
+    assert worker.card_fits(PROFILES["h100"], 80.0) is True
+
+
+def test_the_factory_script_asks_for_the_profile_of_the_card():
+    """The cards of this cluster are L40S cards, and the profile has to say so."""
+    script = (REPO_ROOT / "scripts" / "run_factory_chui.sh").read_text(encoding="utf-8")
+    assert 'PROFILE="${PROFILE:-l40s}"' in script
+    assert '--profile "${PROFILE}"' in script
 
 
 def test_the_limit_of_a_run_is_checked_between_records(tmp_path):
