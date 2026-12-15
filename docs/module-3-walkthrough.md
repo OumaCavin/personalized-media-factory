@@ -117,19 +117,31 @@ is the one that counts.
 About half way through, kill one job of the array:
 
 ```bash
-sacct -j <job id> --format=JobID,State,Elapsed | head
-scancel <job id>_<array task id>
+# the elements of the array, with the shard each one is responsible for
+squeue -u $USER -o "%.12i %.9T %.9M"
+head -n 2 ~/scratch/mediafactory/logs/factory_<job id>.out
+
+# kill that one element
+scancel <job id>
 ```
 
-An element of an array is cancelled with its two names: the id of the
-array and the number of the element inside it, so `scancel 12345_2` kills
-the third element of array 12345 and leaves the other four running.
-`scancel 12345` on its own would kill the whole array, which is the
-opposite of what the homework wants.
+This cluster gives every element of an array a job id of its own, so the
+five elements of the array 67847 were 67847, 67848, 67849, 67850 and
+67851, and `scancel 67849` kills the third of them and leaves the other
+four running. Where the elements are numbered as `<array id>_<task id>`
+instead, the form is `scancel 67847_2`, and a bare `67847` on its own
+would kill the whole array, which is the opposite of what the homework
+wants.
 
 The element that is killed stops in the middle of a record. What it had
 already finished is in its log, and the files of the assets it had already
 made are on disk.
+
+The illustrations of a shard are made in the first minute or two, and the
+clips take about three minutes each, so a kill four or five minutes into
+the run catches an element in the middle of a clip, with its illustrations
+already finished. That is the interesting case: the resume has to make the
+clip and not make the illustration again.
 
 The records that were finished before the kill carry attempt 1 in the
 log. The next run of that shard is attempt 2, and it skips them.
