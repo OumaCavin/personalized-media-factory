@@ -431,6 +431,35 @@ def test_the_peak_number_of_parallel_jobs_is_read_off_the_log(tmp_path):
     assert summary["peak_parallel_jobs"] == 2
 
 
+def test_the_wall_clock_of_a_run_is_the_span_of_the_run(tmp_path):
+    """The span of the run and the slowest job are two different numbers.
+
+    A plan that puts five jobs in parallel predicts the wall clock of the
+    slowest one. A cluster that gives the jobs one at a time makes the run
+    last five times longer, and the homework asks what the run really
+    took.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    run = tmp_path / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    start = datetime(2026, 12, 15, 18, 41, 37, tzinfo=timezone.utc)
+    for shard, offset in enumerate((0, 600)):
+        log = EventLog(run / f"shard-{shard}.events.jsonl")
+        log.append(
+            Event(
+                record_id=f"o0{shard + 1}",
+                stage="illustration",
+                seconds=100.0,
+                at=(start + timedelta(seconds=offset + 100)).isoformat(),
+            )
+        )
+    summary = summarise(run)
+    assert summary["actual_wall_s"] == pytest.approx(700.0)
+    assert summary["slowest_job_s"] == pytest.approx(100.0)
+    assert summary["actual_wall_s"] > summary["slowest_job_s"]
+
+
 def test_the_resume_does_not_regenerate_what_was_already_done(tmp_path):
     """The proof of the resume: nothing done before the kill is made again."""
     run = tmp_path / "run"

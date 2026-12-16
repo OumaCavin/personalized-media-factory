@@ -96,6 +96,34 @@ def _fixed_seconds(logs: list[tuple[int, EventLog]]) -> float:
     return sum(log.fixed_seconds() for _, log in logs)
 
 
+def _run_span(logs: list[tuple[int, EventLog]]) -> float:
+    """The wall clock of the run, as it was measured.
+
+    It is the time from the first second any job worked to the last second
+    any job worked, and it is not the same as the slowest job. A plan that
+    puts five jobs in parallel predicts the wall clock of the slowest one,
+    and a cluster that gives the jobs one at a time makes the run last
+    five times longer than that. The homework asks what the run really
+    took, so the summary has to answer with the span of the run and not
+    with the best case inside it.
+    """
+    starts: list[datetime] = []
+    ends: list[datetime] = []
+    for _, log in logs:
+        for event in log.events:
+            if not event.ok or not event.at:
+                continue
+            try:
+                ended = datetime.fromisoformat(event.at)
+            except ValueError:
+                continue
+            starts.append(ended - timedelta(seconds=event.seconds))
+            ends.append(ended)
+    if not starts:
+        return 0.0
+    return (max(ends) - min(starts)).total_seconds()
+
+
 def _peak_parallelism(logs: list[tuple[int, EventLog]]) -> int:
     """How many shards were working at the same time, at the busiest moment.
 
@@ -248,8 +276,9 @@ def summarise(
         for event in stop_events
     ]
 
-    # The wall clock of the run is the slowest job, and the bill is the sum
-    # of all of them.
+    # The wall clock of the run is the span of the run, and the slowest job
+    # is a different number: the span is what the run really took, and the
+    # slowest job is what it would have taken with the jobs in parallel.
     shard_seconds: dict[int, float] = {}
     for index, log in logs:
         shard_seconds[index] = (
@@ -260,7 +289,8 @@ def summarise(
             )
             + log.fixed_seconds()
         )
-    actual_wall_s = max(shard_seconds.values()) if shard_seconds else 0.0
+    actual_wall_s = _run_span(logs)
+    slowest_job_s = max(shard_seconds.values()) if shard_seconds else 0.0
 
     summary: dict[str, Any] = {
         "run_id": plan.run_id if plan is not None else run.name,
@@ -276,6 +306,8 @@ def summarise(
         "gpu_seconds": round(total_s, 3),
         "actual_wall_s": round(actual_wall_s, 3),
         "actual_wall_min": round(actual_wall_s / 60, 1),
+        "slowest_job_s": round(slowest_job_s, 3),
+        "slowest_job_min": round(slowest_job_s / 60, 1),
         "total_cost_usd": round(cost, 4),
         "cost_at_on_demand_usd": round(cost_on_demand, 4),
         "saved_vs_on_demand_usd": round(cost_on_demand - cost, 4),
@@ -377,7 +409,8 @@ def render_answers(summary: dict[str, Any]) -> str:
             "1. What wall time did you predict for the run, and what did you get?",
             f"{prediction.get('predicted_wall_min', 'not measured')} min predicted, "
             f"{summary.get('actual_wall_min', 'not measured')} min actual "
-            f"(the error is {prediction.get('wall_error_min', 'n/a')} min).",
+            f"(the slowest job alone was {summary.get('slowest_job_min', 'n/a')} min, "
+            f"and the error is {prediction.get('wall_error_min', 'n/a')} min).",
         ),
         (
             "2. How many Jobs ran in parallel at peak?",
