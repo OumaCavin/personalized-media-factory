@@ -17,6 +17,13 @@ do not go through.
 Nothing in this walkthrough puts a key, a token or a bucket key into a file
 that is committed. The key is read from the environment and nowhere else.
 
+**On a shared cluster, do not type the key inline.** The step below writes
+it into the shell on your own machine, where the shell history is yours.
+On the cluster the key goes into a file outside the checkout with mode
+600, and the shell reads it from there: that is
+[llm-key.md](llm-key.md), and it is the same key the judge of the Module 3
+run needs.
+
 ## Before the first run
 
 `@bash
@@ -26,7 +33,8 @@ cd ~/personalized-media-factory
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e '.[agent]'
 
-# the key, in the shell only
+# the key, in the shell only. On a shared cluster, read it from the file
+# instead: export MEDIAGEN_LLM_API_KEY="$(cat ~/scratch/mediafactory/secrets/token_factory_key)"
 export MEDIAGEN_LLM_API_KEY=...
 # the model, if the default is not the one you want
 export MEDIAGEN_LLM_MODEL=zai-org/GLM-5.3-Flash

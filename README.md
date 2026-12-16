@@ -252,6 +252,8 @@ docs/
   module-2-homework.md      the six answers, and what each one was measured from
   module-3-walkthrough.md   the factory's homework as concrete steps
   module-3-homework.md      the ten answers, and the shape of the run behind them
+  llm-key.md                the language model key: where it comes from, where it
+                            lives on a shared cluster, and how to check it
   cost-model.md             the F/N + c derivation, sources and caveats
   capstone-proposal.md      the Module 1 capstone proposal
   learning-in-public.md     post drafts and the seven links to collect
@@ -279,6 +281,11 @@ python -m mediagen verify
 # 5. Plan a batch run and see what it will cost. No GPU, no account.
 python -m mediagen factory plan --run-dir runs/demo --shards 5
 ```
+
+The parts that call a language model need a key. On a shared cluster the key
+goes into a file outside the checkout, never into the shell history and
+never into the repository: [docs/llm-key.md](docs/llm-key.md) has the steps
+and the three checks that say whether it works.
 
 To make the assets for real:
 

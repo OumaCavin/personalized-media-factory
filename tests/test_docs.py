@@ -23,6 +23,7 @@ COST_MODEL = REPO_ROOT / "docs" / "cost-model.md"
 WALKTHROUGH = REPO_ROOT / "docs" / "module-1-walkthrough.md"
 MODULE3_HOMEWORK = REPO_ROOT / "docs" / "module-3-homework.md"
 MODULE3_ANSWERS = REPO_ROOT / "docs" / "homework-3-answers.generated.md"
+LLM_KEY = REPO_ROOT / "docs" / "llm-key.md"
 
 #: The run of the Module 3 factory, with its own files.
 FACTORY_RUN = REPO_ROOT / "data" / "own_runs" / "factory_2026-12-15"
@@ -770,6 +771,32 @@ def test_the_module3_homework_names_the_measurement_it_predicts_with():
     assert f"{measurements.startup_s:.0f}" in text
     assert f"{measurements.clip_load_s}" in text
     assert f"{measurements.clip_median_s}" in text
+
+
+def test_the_key_document_holds_the_steps_of_the_key():
+    """The key is a secret, and the steps have to be written down.
+
+    A key typed inline on a shared cluster is a key in the shell history,
+    so the document says where the key lives instead, and it says how to
+    check that the key works without printing it.
+    """
+    text = LLM_KEY.read_text(encoding="utf-8")
+    assert "tokenfactory.nebius.com" in text
+    assert "token_factory_key" in text
+    assert "chmod 600" in text
+    assert 'export MEDIAGEN_LLM_API_KEY="$(cat' in text
+    assert "v1/models" in text
+    assert "MEDIAGEN_LLM_BASE_URL" in text
+
+
+def test_the_walkthroughs_point_at_the_key_document():
+    """The agent and the judge need the key, so both say where it is."""
+    for path in (
+        REPO_ROOT / "docs" / "module-2-walkthrough.md",
+        REPO_ROOT / "docs" / "module-3-walkthrough.md",
+        README,
+    ):
+        assert "llm-key.md" in path.read_text(encoding="utf-8"), path.name
 
 
 def test_the_committed_module3_answers_are_what_the_engine_generates(tmp_path):

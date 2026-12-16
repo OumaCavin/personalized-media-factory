@@ -96,7 +96,15 @@ the brief. It cannot run on a compute node, because the compute nodes have
 no route out to the internet, so it runs here, on the login node, and
 writes its verdicts into the run directory.
 
+**The judge needs a language model key**, and on a shared cluster the key
+belongs in a file outside the checkout rather than in the shell history.
+[llm-key.md](llm-key.md) has the whole of it: where the key comes from,
+how it is stored, and the three checks that say whether it works.
+
 ```bash
+# once per shell, on the login node
+export MEDIAGEN_LLM_API_KEY="$(cat ~/scratch/mediafactory/secrets/token_factory_key)"
+
 python -m mediagen factory judge \
   --run-dir "${RUN_DIR}" \
   --watch \
@@ -111,6 +119,11 @@ and not a report about it afterwards.
 Stop the watcher with ctrl-c. It can be started again at any time: the
 verdicts are appended to, not rewritten, and the last verdict of a record
 is the one that counts.
+
+**The judge of a run that has already finished** is the same command
+without `--watch`: it judges the ten assets that are there and writes the
+verdicts, and the summary then knows the pass rate and the cost of an
+accepted asset.
 
 ## 4. The interruption
 
