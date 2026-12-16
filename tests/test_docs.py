@@ -22,6 +22,10 @@ HOMEWORK = REPO_ROOT / "docs" / "module-1-homework.md"
 COST_MODEL = REPO_ROOT / "docs" / "cost-model.md"
 WALKTHROUGH = REPO_ROOT / "docs" / "module-1-walkthrough.md"
 MODULE3_HOMEWORK = REPO_ROOT / "docs" / "module-3-homework.md"
+MODULE3_ANSWERS = REPO_ROOT / "docs" / "homework-3-answers.generated.md"
+
+#: The run of the Module 3 factory, with its own files.
+FACTORY_RUN = REPO_ROOT / "data" / "own_runs" / "factory_2026-12-15"
 
 PRICE_PER_HOUR = 4.50
 STARTUP_S = 157.7
@@ -766,3 +770,87 @@ def test_the_module3_homework_names_the_measurement_it_predicts_with():
     assert f"{measurements.startup_s:.0f}" in text
     assert f"{measurements.clip_load_s}" in text
     assert f"{measurements.clip_median_s}" in text
+
+
+def test_the_committed_module3_answers_are_what_the_engine_generates(tmp_path):
+    """The answers file is the run's own, and not a prose.
+
+    The same rule as the Module 1 answers: the committed file has to be
+    exactly what the engine writes, so regenerating it on another machine
+    produces no diff and a number cannot be edited by hand.
+    """
+    import os
+    import subprocess
+    import sys
+
+    out = tmp_path / "answers.md"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mediagen",
+            "factory",
+            "summary",
+            "--run-dir",
+            str(FACTORY_RUN),
+            "--answers",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
+    )
+    assert result.returncode == 0, result.stderr
+    committed = MODULE3_ANSWERS.read_text(encoding="utf-8")
+    assert out.read_text(encoding="utf-8") == committed
+
+
+def test_the_committed_summary_is_the_summary_of_the_committed_run():
+    """The summary in the repository is the one the run's files produce."""
+    from mediagen.factory.plan import Plan
+    from mediagen.factory.summary import summarise
+
+    plan = Plan.load(FACTORY_RUN / "plan.json")
+    fresh = summarise(FACTORY_RUN, plan=plan)
+    committed = json.loads((FACTORY_RUN / "summary.json").read_text(encoding="utf-8"))
+    for key in (
+        "records",
+        "jobs",
+        "completed",
+        "dead_lettered",
+        "peak_parallel_jobs",
+        "gpu_seconds",
+        "total_cost_usd",
+        "saved_vs_on_demand_usd",
+        "actual_wall_min",
+    ):
+        assert committed[key] == fresh[key], key
+
+
+def test_the_committed_factory_asset_is_the_one_the_run_recorded():
+    """The asset in the repository is the file the run recorded."""
+    import hashlib
+
+    metrics = json.loads(
+        (FACTORY_RUN / "shards" / "shard-0" / "metrics.json").read_text(encoding="utf-8")
+    )
+    recorded = next(
+        asset
+        for asset in metrics["assets"]
+        if asset["id"] == "o01" and asset["file"].endswith("illustration.png")
+    )
+    data = (FACTORY_RUN / "assets" / "o01" / "illustration.png").read_bytes()
+    assert len(data) == recorded["bytes"]
+    assert hashlib.sha256(data).hexdigest() == recorded["sha256"]
+
+
+def test_the_factory_contact_sheet_holds_the_ten_origins():
+    """One frame per origin, and the sheet is there for a reader to look at."""
+    from PIL import Image
+
+    sheet = FACTORY_RUN / "assets" / "contact-sheet.png"
+    with Image.open(sheet) as image:
+        assert image.width > 1000 and image.height > 300
+    for document in (MODULE3_HOMEWORK, README):
+        assert "contact-sheet.png" in document.read_text(encoding="utf-8")

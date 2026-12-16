@@ -26,25 +26,53 @@ the table of the answers is
 | 9 | Judge pass rate, in percent | free text | the verdicts of the run |
 | 10 | Median generation time in Homework 1 and now | free text | the metrics file of the Module 1 run and the event logs |
 
-## The run has not been made yet
+## The run
 
-The machinery is here and it is tested, but the run itself is not. This
-project has no serverless GPU account: the homework wants ten preemptible
-VMs, ten disks and the matching allocations in one region, and a new
-account starts with two. The GPU this project has is the KENET CHUI
-cluster, with one NVIDIA L40S per job and a queue that waited four hours
-and thirty-nine minutes for one run and forty-four hours and forty-five
-minutes for another.
+The machinery was built before the run, and the run was made on the KENET
+CHUI cluster on 15 December 2026: the ten origins of this project split
+over five jobs, one per shard, every job writing down what it finished
+after every record. It is in the repository, with its own README, at
+[data/own_runs/factory_2026-12-15](../data/own_runs/factory_2026-12-15).
 
-So the run of this module is made on the cluster, and it is made by hand,
-from the login node, because that is where the weights are fetched and
-where the judge can reach the language model. The walkthrough is
-[module-3-walkthrough.md](module-3-walkthrough.md), and it is five
-commands.
+| | The run |
+| --- | --- |
+| Records / jobs | 10 / 5, two records each |
+| Completed / dead-lettered | 10 / 0 |
+| Jobs working at the same time at peak | 1 |
+| Wall clock | 37.6 min, from the first job that started to the last that finished |
+| Billable time | 2184.1 s, of which 303.1 s is startup and model loads |
+| Total cost | $0.3944 at $0.65 per hour, $0.819 on demand, $0.4247 saved |
+| p50 / p95 per image | 1.39 s / 3.80 s |
+| Interruptions | none, so the resume proof is empty |
 
-What is in the repository now is the part that does not need a GPU: the
-plan, the progress log, the limits, the judge, the summary and the tests
-that check the resume proof.
+**The jobs did not run in parallel.** The plan puts five jobs in parallel
+and predicts a wall clock of 17.2 min, which is the wall clock of the
+slowest job. The cluster gave the elements of the array one at a time, so
+the run took 37.6 min, more than twice the prediction, and the peak of the
+run was one job working at a time. The reason is in the logs of the run:
+every element of the array landed first on the node `hpc-icolo-04`, whose
+driver reports no usable card, and each one submitted itself again without
+that node before it started to work. The run directory of the cluster holds
+those logs.
+
+**The prediction was right about the work and wrong about the machine.**
+The billable time of the run, 2184 s, is what the prediction said it would
+be, and the run cost $0.3944 against the $0.9293 of the prediction. The
+difference is the part a job pays once per job: the prediction used the
+cold startup of the Module 1 run (423 s) and the clip model load of that
+run (171.5 s), and this run's jobs started in 0 to 3 s and loaded the clip
+model in 13.7 to 119.1 s.
+
+**What the run does not have.** No interruption: every shard is attempt 1,
+so the resume proof is empty and the sixth question has nothing to report
+yet. And no verdicts: the judge has not looked at these assets, so the
+pass rate and the cost of an accepted asset are not measured. Both are one
+command away, and the walkthrough says which.
+
+The assets of the run are in the repository: the ten illustrations are in
+[the contact sheet of the run](../data/own_runs/factory_2026-12-15/assets/contact-sheet.png),
+and one complete origin, with its illustration, its first frame and its
+clip, is in [assets/o01](../data/own_runs/factory_2026-12-15/assets/o01).
 
 ## How this project runs the homework
 
@@ -124,6 +152,21 @@ this project, which are read out of
 | One first frame | 0.177 | the same run |
 | One clip | 186.781 | the same run |
 
+The plan of the run of 15 December 2026 wrote this down before the launch,
+and it is what the run was measured against:
+
+| Quantity | Predicted | What the run did |
+| --- | --- | --- |
+| Wall clock of the run | 17.2 min | 37.6 min, because the jobs ran one at a time |
+| Billable time | 5147 s (1.4297 node hours) | 2184.1 s |
+| Total cost | $0.9293 | $0.3944 |
+| The same time on demand | $1.9301 | $0.8190 |
+| What the preemptible rate saved | $1.0008 | $0.4247 |
+
+The billable time came out lower than the prediction because the startup of
+a job is not a constant: the prediction used the cold startup of the Module
+1 run, and these jobs started in 0 to 3 s.
+
 The formula is the course's: every job pays its own startup and model
 load, the assets inside a job run one after another, and there are no idle
 gaps. The jobs run at the same time, so the wall clock of the run is the
@@ -180,25 +223,23 @@ python -m mediagen factory summary --run-dir "$RUN_DIR" \
   --answers docs/homework-3-answers.generated.md
 ```
 
-The file is not in the repository yet, because there is no run to generate
-it from, and a number that was typed in by hand would be a number nobody
-can check. The command above writes it, and the ten answers come with it.
+The file is in the repository, and it was generated from the run of 15
+December 2026: [homework-3-answers.generated.md](homework-3-answers.generated.md).
+A test regenerates it and holds the committed file to it, so a number in it
+cannot drift away from the run it came from.
 
-What can be said now, from the numbers this project already measured, is
-the prediction of the run. The plan of the default shape, five jobs over
-the ten origins with every record animated, is this, and it is the number
-the plan writes down before the launch:
-
-| Quantity | Predicted | Where it comes from |
+| # | Answer | Where it comes from |
 | --- | --- | --- |
-| Wall clock of the run | 17.2 min | the slowest of the five jobs |
-| Billable time | 1.4297 node hours | the five jobs together |
-| Total cost | $0.9293 | at the preemptible rate of $0.65 per hour |
-| The same time on demand | $1.9301 | at $1.35 per hour |
-| What the preemptible rate saved | $1.0008 | the difference of the two |
-
-The first half of Q1 is the first row of that table, and the other half is
-the clock of the run.
+| 1 | **17.2 min predicted, 37.6 min actual** | the plan of the run against the span of the event logs |
+| 2 | **1** (fewer than 5) | the busiest moment of the log: the cluster gave the five elements of the array one at a time |
+| 3 | **$0.3944** | 2184.1 s of billable time at the preemptible rate of $0.65 per hour |
+| 4 | not measured yet | the judge has not looked at these assets, so no asset is accepted and none is rejected |
+| 5 | **$0.4247** | the same billable time at $1.35 per hour on demand, against $0.65 preemptible |
+| 6 | 0, out of 0 done before the interruption | nothing was killed in this run, so there is nothing to report yet |
+| 7 | **all records in a Job share one model load** | the cost of every shape of the run, below |
+| 8 | **1.39, 3.80** | the p50 and the p95 of the ten illustrations, by the nearest rank |
+| 9 | not judged yet | the judge has not looked at these assets |
+| 10 | **1.355 s in Homework 1, 1.39 s now** | the median of the Module 1 run against the median of this run |
 
 **Q7 is decided by the cost model, and the answer is a number.** The
 summary computes the cost of an accepted asset for every shape of the run,
@@ -218,10 +259,11 @@ longest one, and the parallelism is what keeps the run inside the timeout
 of the job. That is the choice the homework leaves open, and this project
 makes it with the numbers in the table above.
 
-The remaining six answers need the run: the actual wall clock, the actual
-cost, the cost per accepted asset, what the preemptible rate saved on it,
-the peak number of jobs, the pass rate of the judge, and the median times
-of the run next to the medians of Module 1.
+The three answers that are still empty are the three that need something
+the run does not have yet: a verdict from the judge for Q4 and Q9, and an
+interruption for Q6. The judge is one command on the login node, and the
+interruption is one `scancel` and one more submission, and the walkthrough
+has both.
 
 ## Learning in public
 
