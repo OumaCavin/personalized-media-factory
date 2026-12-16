@@ -1,0 +1,85 @@
+{
+  "run_id": "factory-20261215-090753",
+  "records_path": "/home/couma/personalized-media-factory-workspace/data/origins.csv",
+  "record_ids": [
+    "o01",
+    "o02",
+    "o03",
+    "o04",
+    "o05",
+    "o06",
+    "o07",
+    "o08",
+    "o09",
+    "o10"
+  ],
+  "shards": [
+    {
+      "index": 0,
+      "records": [
+        "o01",
+        "o06"
+      ],
+      "csv": "/home/couma/scratch/mediafactory/factory/factory-20261215-090753/shard-0.csv"
+    },
+    {
+      "index": 1,
+      "records": [
+        "o02",
+        "o07"
+      ],
+      "csv": "/home/couma/scratch/mediafactory/factory/factory-20261215-090753/shard-1.csv"
+    },
+    {
+      "index": 2,
+      "records": [
+        "o03",
+        "o08"
+      ],
+      "csv": "/home/couma/scratch/mediafactory/factory/factory-20261215-090753/shard-2.csv"
+    },
+    {
+      "index": 3,
+      "records": [
+        "o04",
+        "o09"
+      ],
+      "csv": "/home/couma/scratch/mediafactory/factory/factory-20261215-090753/shard-3.csv"
+    },
+    {
+      "index": 4,
+      "records": [
+        "o05",
+        "o10"
+      ],
+      "csv": "/home/couma/scratch/mediafactory/factory/factory-20261215-090753/shard-4.csv"
+    }
+  ],
+  "video_sample": [
+    "o01",
+    "o02",
+    "o03",
+    "o04",
+    "o05",
+    "o06",
+    "o07",
+    "o08",
+    "o09",
+    "o10"
+  ],
+  "price_per_hour": 0.65,
+  "on_demand_price_per_hour": 1.35,
+  "measurements": {
+    "startup_s": 423.0,
+    "illustration_load_s": 58.237,
+    "clip_load_s": 171.537,
+    "illustration_median_s": 1.355,
+    "first_frame_median_s": 0.177,
+    "clip_median_s": 186.781,
+    "source": "/home/couma/personalized-media-factory-workspace/data/own_runs/chui_l40s_2026-12-02.json"
+  },
+  "created_at": "2026-12-15T09:07:54.614695+00:00",
+  "startup_s": 423.0,
+  "load_s": 229.774,
+  "per_asset_s": 188.31300000000002
+}

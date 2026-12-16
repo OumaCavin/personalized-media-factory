@@ -1,0 +1,134 @@
+{
+  "run_id": "factory-20261215-090753",
+  "records": 10,
+  "jobs": 5,
+  "peak_parallel_jobs": 1,
+  "completed": 10,
+  "dead_lettered": 0,
+  "failed_records": [],
+  "attempts": 1,
+  "fixed_s": 303.066,
+  "generation_s": 1881.065,
+  "gpu_seconds": 2184.131,
+  "actual_wall_s": 2258.415,
+  "actual_wall_min": 37.6,
+  "slowest_job_s": 565.62,
+  "slowest_job_min": 9.4,
+  "total_cost_usd": 0.3944,
+  "cost_at_on_demand_usd": 0.819,
+  "saved_vs_on_demand_usd": 0.4247,
+  "price_per_hour": 0.65,
+  "on_demand_price_per_hour": 1.35,
+  "pricing_basis": "The published rates of the comparable GPU, the NVIDIA L40S in eu-north1, read 2026-11-23: $0.65 preemptible and $1.35 on demand per hour. A cluster does not bill, so this is what the same billable time would cost on the serverless platform.",
+  "judged": 0,
+  "accepted": 0,
+  "judge_pass_rate": null,
+  "cost_per_accepted_asset_usd": null,
+  "p50_s": 187.65,
+  "p95_s": 191.07,
+  "image_p50_s": 1.39,
+  "image_p95_s": 3.8,
+  "resume": {
+    "attempts": 1,
+    "interrupted_shards": [],
+    "done_before_interruption": 0,
+    "regenerated_after_resume": 0,
+    "regenerated": []
+  },
+  "stop_reason": "",
+  "breaches": [],
+  "prediction": {
+    "records": 10,
+    "jobs": 5,
+    "records_per_job": 2.0,
+    "per_job": [
+      {
+        "job": 0,
+        "records": 2,
+        "clips": 2,
+        "seconds": 1029.4
+      },
+      {
+        "job": 1,
+        "records": 2,
+        "clips": 2,
+        "seconds": 1029.4
+      },
+      {
+        "job": 2,
+        "records": 2,
+        "clips": 2,
+        "seconds": 1029.4
+      },
+      {
+        "job": 3,
+        "records": 2,
+        "clips": 2,
+        "seconds": 1029.4
+      },
+      {
+        "job": 4,
+        "records": 2,
+        "clips": 2,
+        "seconds": 1029.4
+      }
+    ],
+    "predicted_wall_s": 1029.4,
+    "predicted_wall_min": 17.2,
+    "predicted_total_s": 5147.0,
+    "predicted_total_node_hours": 1.4297,
+    "predicted_cost_usd": 0.9293,
+    "predicted_cost_at_on_demand_usd": 1.9301,
+    "predicted_saved_vs_on_demand_usd": 1.0008,
+    "price_per_hour": 0.65,
+    "on_demand_price_per_hour": 1.35,
+    "actual_wall_min": 37.6,
+    "wall_error_min": 20.4
+  },
+  "configurations": [
+    {
+      "jobs": 1,
+      "records_per_job": 10.0,
+      "assets": 20,
+      "predicted_wall_min": 42.3,
+      "predicted_cost_usd": 0.4579,
+      "accepted_assets": 20.0,
+      "cost_per_accepted_asset_usd": 0.022895
+    },
+    {
+      "jobs": 2,
+      "records_per_job": 5.0,
+      "assets": 20,
+      "predicted_wall_min": 26.6,
+      "predicted_cost_usd": 0.5757,
+      "accepted_assets": 20.0,
+      "cost_per_accepted_asset_usd": 0.028785
+    },
+    {
+      "jobs": 5,
+      "records_per_job": 2.0,
+      "assets": 20,
+      "predicted_wall_min": 17.2,
+      "predicted_cost_usd": 0.9293,
+      "accepted_assets": 20.0,
+      "cost_per_accepted_asset_usd": 0.046465
+    },
+    {
+      "jobs": 10,
+      "records_per_job": 1.0,
+      "assets": 20,
+      "predicted_wall_min": 14.0,
+      "predicted_cost_usd": 1.5187,
+      "accepted_assets": 20.0,
+      "cost_per_accepted_asset_usd": 0.075935
+    }
+  ],
+  "baseline": {
+    "source": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/personalized-media-factory/data/own_runs/chui_l40s_2026-12-02.json",
+    "illustration_median_s": 1.355,
+    "clip_median_s": 186.781,
+    "illustration_now_s": 1.3884755950421095,
+    "illustration_delta_s": 0.033
+  },
+  "generated_at": "2026-12-16T08:39:23.868412+00:00"
+}

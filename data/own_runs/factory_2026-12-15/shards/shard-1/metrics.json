@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "mode": "job",
+  "provenance": {
+    "source": "own-run",
+    "measured_by": "Cavin Otieno",
+    "measured_at": "2026-12-15",
+    "license": "MIT",
+    "url": "",
+    "note": "Measured by the l40s profile on NVIDIA L40S. The startup is filled in afterwards with 'mediagen annotate-startup'."
+  },
+  "gpu": "NVIDIA L40S",
+  "region": "eu-north1",
+  "platform": "gpu-l40s-a",
+  "preset": "1gpu-8vcpu-32gb",
+  "billing": "on-cluster",
+  "started_at": "2026-12-15T15:51:38.851961+00:00",
+  "finished_at": "2026-12-15T15:58:24.995813+00:00",
+  "runtime_s": 406.144,
+  "startup_s": 1.0,
+  "steps": {
+    "illustration": {
+      "load_s": 13.8,
+      "latency_s": {
+        "o02": 1.756,
+        "o07": 1.342
+      },
+      "median_s": 1.549,
+      "total_s": 3.098
+    },
+    "first_frame": {
+      "load_s": null,
+      "latency_s": {
+        "o02": 0.151,
+        "o07": 0.173
+      },
+      "median_s": 0.162,
+      "total_s": 0.324
+    },
+    "clip": {
+      "load_s": 13.709,
+      "latency_s": {
+        "o02": 185.955,
+        "o07": 186.003
+      },
+      "median_s": 185.979,
+      "total_s": 371.958
+    }
+  },
+  "config": {
+    "profile": "l40s",
+    "illustration_model": "Efficient-Large-Model/Sana_1600M_1024px_diffusers@ac0da2ff55fbe434795be0dce883042e4d49e2fc",
+    "clip_model": "Wan-AI/Wan2.2-TI2V-5B-Diffusers@b8fff7315c768468a5333511427288870b2e9635",
+    "image": {
+      "width": 512,
+      "height": 512,
+      "num_inference_steps": 20,
+      "guidance_scale": 4.5
+    },
+    "video": {
+      "width": 832,
+      "height": 480,
+      "num_frames": 121,
+      "fps": 24,
+      "video_seconds": 5.041666666666667,
+      "num_inference_steps": 50,
+      "guidance_scale": 5.0
+    },
+    "records": "/home/couma/scratch/mediafactory/factory/factory-20261215-090753/shard-1.csv",
+    "run_id": "factory-20261215-090753",
+    "shard": 1,
+    "attempt": 1
+  },
+  "env": {
+    "driver": "12.6",
+    "torch": "2.7.1+cu126",
+    "gpu": "NVIDIA L40S",
+    "device": "NVIDIA L40S",
+    "vram_gb": 44.4
+  },
+  "assets": [
+    {
+      "id": "o02",
+      "file": "cards/o02/illustration.png",
+      "bytes": 321666,
+      "sha256": "5a0f9d70956815c6d6a0c69508fd4417ff1ac59827ec20e92faedff58bc38752"
+    },
+    {
+      "id": "o07",
+      "file": "cards/o07/illustration.png",
+      "bytes": 447398,
+      "sha256": "46fa88b1a7ca691c7e97bac4494a3c183ac51bf63d6be0b164b174a5e59adca0"
+    },
+    {
+      "id": "o02",
+      "file": "cards/o02/clip.mp4",
+      "bytes": 780446,
+      "sha256": "91039461fa3d16413caf2371762b326f602e28002878a33798bb9ffb9054f4b1"
+    },
+    {
+      "id": "o07",
+      "file": "cards/o07/clip.mp4",
+      "bytes": 656861,
+      "sha256": "50e43cf3655688382a2da74db3247447fea67ea4988a48101253415b9acc4191"
+    }
+  ],
+  "status": "completed"
+}

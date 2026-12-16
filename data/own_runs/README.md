@@ -8,6 +8,7 @@ authors' published measurements.
 | --- | --- | --- |
 | `chui_l40s_2026-11-29.json` | KENET CHUI cluster, 2026-11-29, job 63500, node hpc-icolo-11, partition gpulong, one NVIDIA L40S, ten origins | `own-run` |
 | `chui_l40s_2026-12-02.json` | KENET CHUI cluster, 2026-12-02, job 63600, node hpc-icolo-01, partition gpulong, one NVIDIA L40S, ten origins | `own-run` |
+| `factory_2026-12-15/` | The Module 3 factory run: the same ten origins split over five jobs, one per shard, on 2026-12-15. Its own README has the numbers | `own-run` |
 | `raw/chui-20261129.metrics.json` | The first run, the file the job wrote, byte for byte | `own-run` |
 | `raw/chui-20261202.metrics.json` | The second run, the file the job wrote, byte for byte | `own-run` |
 | `raw/job_*.out`, `raw/job_*.err`, `raw/stage_*.log` | The Slurm logs of the jobs of both runs, including the ones that failed | `own-run` |
