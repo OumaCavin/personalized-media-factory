@@ -43,6 +43,16 @@ def percentile(values: list[float], quantile: float) -> float | None:
     return ordered[min(rank, len(ordered)) - 1]
 
 
+def _rounded(value: float | None) -> float | None:
+    """A percentile to two decimals, which is all a reader can use.
+
+    The nearest rank of ten measurements is a number with two decimals
+    that mean something. The full precision of a float is noise, and a
+    form that asks for "p50, p95" wants the pair and not seventeen digits.
+    """
+    return round(value, 2) if value is not None else None
+
+
 def _shard_logs(run_dir: Path) -> list[tuple[int, EventLog]]:
     """Every event log of the run, by shard."""
     logs: list[tuple[int, EventLog]] = []
@@ -326,10 +336,10 @@ def summarise(
         "cost_per_accepted_asset_usd": (
             round(cost / accepted, 6) if accepted else None
         ),
-        "p50_s": percentile(list(per_record.values()), 0.5),
-        "p95_s": percentile(list(per_record.values()), 0.95),
-        "image_p50_s": percentile(list(per_image.values()), 0.5),
-        "image_p95_s": percentile(list(per_image.values()), 0.95),
+        "p50_s": _rounded(percentile(list(per_record.values()), 0.5)),
+        "p95_s": _rounded(percentile(list(per_record.values()), 0.95)),
+        "image_p50_s": _rounded(percentile(list(per_image.values()), 0.5)),
+        "image_p95_s": _rounded(percentile(list(per_image.values()), 0.95)),
         "resume": _resume_proof(logs),
         "stop_reason": (
             stop_events[0].error
@@ -424,9 +434,13 @@ def render_answers(summary: dict[str, Any]) -> str:
         ),
         (
             "4. What was your cost per accepted asset, in USD?",
-            f"{money(summary.get('cost_per_accepted_asset_usd'))} "
-            f"({summary.get('accepted', 0)} of {summary.get('judged', 0)} judged "
-            f"assets passed).",
+            (
+                f"{money(summary.get('cost_per_accepted_asset_usd'))} "
+                f"({summary.get('accepted', 0)} of {summary.get('judged', 0)} judged "
+                f"assets passed)."
+                if summary.get("judged")
+                else "not measured: no asset of the run was judged"
+            ),
         ),
         (
             "5. How much did spot save compared with on-demand for the same billable time?",
