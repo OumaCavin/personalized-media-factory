@@ -147,11 +147,7 @@ where the fixed part stops mattering and the marginal cost decides.
 Reproduce it:
 
 ```bash
-python -m mediagen compare \
-  --runs gpu-h100-sxm=data/reference_runs/course_h100_20kids_2026-11-14.json \
-  --runs gpu-h200-sxm=data/reference_runs/course_h200_20kids_2026-11-14.json \
-  --runs gpu-rtx6000-a=data/reference_runs/course_rtxpro6000_20kids_2026-11-14.json \
-  --startup-s 157.7
+python -m mediagen compare --runs gpu-h100-sxm=data/reference_runs/course_h100_20kids_2026-11-14.json --runs gpu-h200-sxm=data/reference_runs/course_h200_20kids_2026-11-14.json --runs gpu-rtx6000-a=data/reference_runs/course_rtxpro6000_20kids_2026-11-14.json --startup-s 157.7
 ```
 
 ## The same pipeline on a 48 GB GPU
@@ -332,8 +328,7 @@ Read the live price rather than a stored one:
 
 ```bash
 python -m mediagen spot-price
-python -m mediagen spot-price --platform gpu-h100-sxm --region eu-north1 \
-  --metrics data/reference_runs/course_h100_20kids_2026-11-14.json --n 10
+python -m mediagen spot-price --platform gpu-h100-sxm --region eu-north1 --metrics data/reference_runs/course_h100_20kids_2026-11-14.json --n 10
 ```
 
 Two regions is also a reason the reference numbers are region-specific. The
@@ -389,5 +384,5 @@ calculation answers.
 python -m mediagen analyze           # the clip stage at the regular price
 python -m mediagen analyze --price-per-hour 0.79
 python -m mediagen compare --runs ... # the GPU table
-python -m pytest tests -q            # 153 tests, including the cross checks
+python -m pytest tests -q            # 274 tests, including the cross checks
 ```

@@ -799,6 +799,89 @@ def test_the_walkthroughs_point_at_the_key_document():
         assert "llm-key.md" in path.read_text(encoding="utf-8"), path.name
 
 
+def test_the_test_count_in_the_documents_is_the_real_one():
+    """The documents say how many tests there are, and it has to be true.
+
+    The count is written in two documents, and it drifts the moment a
+    test is added. The suite is collected again here, so the number in
+    the prose is held to the tests that actually run.
+    """
+    import os
+    import re
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "tests"],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    collected = len(re.findall(r"^tests/\S+::", result.stdout, re.MULTILINE))
+    assert collected > 0, result.stdout
+    for path in (README, COST_MODEL):
+        assert f"{collected} tests" in path.read_text(encoding="utf-8"), path.name
+
+def test_the_key_document_holds_the_steps_of_an_empty_balance():
+    """A balance that ran out has to be fixable from the document.
+
+    The endpoint answers 402 when the money behind a good key is gone,
+    and the answer names neither of the two balances nor the way out of
+    it. The document has to, because that is where a reader is sent.
+    """
+    text = LLM_KEY.read_text(encoding="utf-8")
+    for phrase in (
+        "credit_balance_exhausted",
+        "tokenfactory.nebius.com",
+        "console.nebius.com",
+        "MEDIAGEN_LLM_BASE_URL",
+        "MEDIAGEN_LLM_API_KEY",
+        "With promo code",
+        "chat/completions",
+    ):
+        assert phrase in text, phrase
+
+
+def test_the_walkthroughs_hold_the_troubleshooting_of_an_empty_balance():
+    """The two walkthroughs say what to do when the judge fails.
+
+    A reader who hits the 402 is in the middle of a run, and the table
+    of the walkthrough is where they look. The two failures have
+    different causes and different fixes, so both are named.
+    """
+    for path in (
+        REPO_ROOT / "docs" / "module-2-walkthrough.md",
+        REPO_ROOT / "docs" / "module-3-walkthrough.md",
+    ):
+        text = path.read_text(encoding="utf-8")
+        assert "credit_balance_exhausted" in text, path.name
+        assert "token is not present" in text, path.name
+        assert "llm-key.md" in text, path.name
+
+
+def test_the_documentation_has_no_command_split_over_two_lines():
+    """A command in the documentation has to survive a paste.
+
+    A command split over two lines with a backslash at the end of the
+    first one breaks the moment a blank line follows the backslash, and
+    then the first line runs on its own, without the flags that matter.
+    Two commands were broken that way on this project, so the rule is
+    checked and not only kept in mind.
+    """
+    documents = [README, LLM_KEY] + sorted((REPO_ROOT / "docs").glob("*.md"))
+    for path in documents:
+        inside = False
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if line.startswith("```"):
+                inside = not inside
+                continue
+            if inside:
+                assert not line.rstrip().endswith("\\"), (
+                    f"{path.name} line {number} splits a command over two lines"
+                )
+
 def test_the_module3_walkthrough_holds_the_steps_that_are_left():
     """The judge of a finished run, and the copy back into the repository."""
     text = (REPO_ROOT / "docs" / "module-3-walkthrough.md").read_text(encoding="utf-8")

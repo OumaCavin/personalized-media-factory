@@ -243,7 +243,7 @@ scripts/                build the image, run the Job, re-derive the numbers
                         the resume
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  246 tests, including cross checks against published results
+tests/                  274 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
@@ -287,6 +287,11 @@ goes into a file outside the checkout, never into the shell history and
 never into the repository: [docs/llm-key.md](docs/llm-key.md) has the steps
 and the three checks that say whether it works.
 
+If the endpoint answers `credit_balance_exhausted`, the key is good and the
+balance behind it is empty. The same document says where each of the two
+Nebius balances is, which one of them pays for the calls, and how to point
+the judge at another endpoint when the credit sits in the other one.
+
 To make the assets for real:
 
 ```bash
@@ -301,8 +306,7 @@ DRY_RUN=0 ./scripts/run_job.sh
 # Fill in the machine startup from the Job metadata. The worker cannot see it:
 # the worker is inside the container and the Job is outside it.
 nebius ai job get <job id>
-python -m mediagen annotate-startup --metrics <metrics.json> \
-  --created-at <created_at> --started-at <started_at>
+python -m mediagen annotate-startup --metrics <metrics.json> --created-at <created_at> --started-at <started_at>
 
 # Now every number above is your own.
 python -m mediagen analyze --metrics <metrics.json>
@@ -335,8 +339,7 @@ the ten frames it animated, one per origin:
 #    The repository is public, so no token goes into the URL and none is
 #    written to .git/config in your home directory on a shared cluster.
 cd /home/$USER
-git clone https://github.com/OumaCavin/personalized-media-factory.git \
-  personalized-media-factory-workspace
+git clone https://github.com/OumaCavin/personalized-media-factory.git personalized-media-factory-workspace
 
 # 2. On the login node: build the environment and fetch the weights. The
 #    compute nodes have no route out to the internet, so the weights are
@@ -415,8 +418,7 @@ cd ~/personalized-media-factory-workspace
 source ~/scratch/mediafactory/chui_env.sh
 
 # fetch them detached, so a closed session does not end the transfer
-nohup python scripts/fetch_weights.py \
-  > ~/scratch/mediafactory/logs/fetch_weights.log 2>&1 &
+nohup python scripts/fetch_weights.py > ~/scratch/mediafactory/logs/fetch_weights.log 2>&1 &
 tail -f ~/scratch/mediafactory/logs/fetch_weights.log
 
 # check what is in the cache, without touching the network

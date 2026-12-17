@@ -111,8 +111,7 @@ Nebius GPU and region you used to project the cost per asset at 1,000 assets.
 python -m mediagen spot-price
 
 # one platform, and what it does to this run
-python -m mediagen spot-price --platform gpu-h100-sxm --region eu-north1 \
-  --metrics data/reference_runs/course_h100_20kids_2026-11-14.json --n 10
+python -m mediagen spot-price --platform gpu-h100-sxm --region eu-north1 --metrics data/reference_runs/course_h100_20kids_2026-11-14.json --n 10
 ```
 
 The command prints the live price, the effective timestamp, every region that
@@ -135,8 +134,7 @@ To run somewhere other than the default, set the environment variables that
 | `TIMEOUT` | `2h` | Ten origins take about 35 minutes on one H100 |
 
 ```bash
-REGION=eu-west1 PLATFORM=gpu-h200-sxm PRESET=1gpu-16vcpu-200gb \
-  DRY_RUN=0 ./scripts/run_job.sh
+REGION=eu-west1 PLATFORM=gpu-h200-sxm PRESET=1gpu-16vcpu-200gb DRY_RUN=0 ./scripts/run_job.sh
 ```
 
 If you switch region, expect the startup and load times to differ from the
@@ -204,8 +202,7 @@ uploads anything itself; it writes ordinary files into the mounted folder.
 ```bash
 nebius storage bucket create --name <your-bucket>
 
-aws s3 cp data/origins.csv s3://<your-bucket>/inputs/origins.csv \
-  --endpoint-url https://storage.eu-north1.nebius.cloud
+aws s3 cp data/origins.csv s3://<your-bucket>/inputs/origins.csv --endpoint-url https://storage.eu-north1.nebius.cloud
 ```
 
 The storage endpoint follows the region: `https://storage.eu-west2.nebius.cloud`
@@ -250,8 +247,7 @@ origin, so record the Job's `created_at` and `started_at` before you lose
 them:
 
 ```bash
-python -m mediagen annotate-startup --metrics <metrics.json> \
-  --created-at "2026-11-23T18:00:00Z" --started-at "2026-11-23T18:02:38Z"
+python -m mediagen annotate-startup --metrics <metrics.json> --created-at "2026-11-23T18:00:00Z" --started-at "2026-11-23T18:02:38Z"
 ```
 
 The startup is the time between creating a Job and the container running. The
@@ -348,13 +344,10 @@ Running it here is the same worker with a local output directory:
 
 ```bash
 # needs a CUDA GPU with enough memory for the clip model
-python -m mediagen.worker --records data/origins.csv --out runs/local --n 10 \
-  --gpu "NVIDIA H100 80GB" --region local --platform local --preset local \
-  --billing local
+python -m mediagen.worker --records data/origins.csv --out runs/local --n 10 --gpu "NVIDIA H100 80GB" --region local --platform local --preset local --billing local
 
 # or just the illustration stage, which fits in about 11 GB
-python -m mediagen.worker --records data/origins.csv --out runs/local --n 10 \
-  --step illustration,first_frame
+python -m mediagen.worker --records data/origins.csv --out runs/local --n 10 --step illustration,first_frame
 ```
 
 The worker writes the same `metrics.json`, so the cost engine reads it
@@ -390,13 +383,10 @@ Running it here is the same worker with a local output directory:
 
 ```bash
 # needs a CUDA GPU with enough memory for the clip model
-python -m mediagen.worker --records data/origins.csv --out runs/local --n 10 \
-  --gpu "NVIDIA H100 80GB" --region local --platform local --preset local \
-  --billing local
+python -m mediagen.worker --records data/origins.csv --out runs/local --n 10 --gpu "NVIDIA H100 80GB" --region local --platform local --preset local --billing local
 
 # or just the illustration stage, which fits in about 11 GB
-python -m mediagen.worker --records data/origins.csv --out runs/local --n 10 \
-  --step illustration,first_frame
+python -m mediagen.worker --records data/origins.csv --out runs/local --n 10 --step illustration,first_frame
 ```
 
 The worker writes the same `metrics.json`, so the cost engine reads it
@@ -561,8 +551,7 @@ stored at home and the home quota is a few hundred megabytes.
 #    The repository is public, so no token goes into the URL and none is
 #    written to .git/config in your home directory on a shared cluster.
 cd /home/$USER
-git clone https://github.com/OumaCavin/personalized-media-factory.git \
-  personalized-media-factory-workspace
+git clone https://github.com/OumaCavin/personalized-media-factory.git personalized-media-factory-workspace
 
 # 2. on the login node: build the environment and fetch the weights
 cd personalized-media-factory-workspace
@@ -635,8 +624,7 @@ cd ~/personalized-media-factory-workspace
 source ~/scratch/mediafactory/chui_env.sh
 
 # fetch them detached, so a closed session does not end the transfer
-nohup python scripts/fetch_weights.py \
-  > ~/scratch/mediafactory/logs/fetch_weights.log 2>&1 &
+nohup python scripts/fetch_weights.py > ~/scratch/mediafactory/logs/fetch_weights.log 2>&1 &
 tail -f ~/scratch/mediafactory/logs/fetch_weights.log
 
 # check what is in the cache, without touching the network
@@ -908,9 +896,7 @@ was in its checkout, so it has to be read out of `sacct` by hand.
 To see two runs side by side, the comparison command takes both of them:
 
 ```bash
-python -m mediagen compare --price-per-hour 1.35 --api-price 0.15 \
-  --runs l40s-2026-11-29=data/own_runs/chui_l40s_2026-11-29.json \
-  --runs l40s-2026-12-02=data/own_runs/chui_l40s_2026-12-02.json
+python -m mediagen compare --price-per-hour 1.35 --api-price 0.15 --runs l40s-2026-11-29=data/own_runs/chui_l40s_2026-11-29.json --runs l40s-2026-12-02=data/own_runs/chui_l40s_2026-12-02.json
 ```
 
 Each run reads its own startup from its own metrics file, so the two are

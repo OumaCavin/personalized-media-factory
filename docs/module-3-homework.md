@@ -226,8 +226,7 @@ The answers are written by the run, and the file that carries them is
 generated:
 
 ```bash
-python -m mediagen factory summary --run-dir "$RUN_DIR" \
-  --answers docs/homework-3-answers.generated.md
+python -m mediagen factory summary --run-dir "$RUN_DIR" --answers docs/homework-3-answers.generated.md
 ```
 
 The file is in the repository, and it was generated from the run of 15
