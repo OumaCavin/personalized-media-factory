@@ -223,3 +223,58 @@ the job, and the timeout is what the homework asks for.
 
 The whole directory is what the homework submits as `summary.json`, and it
 is what the capstone report is made of.
+
+## Judging a run that has already finished
+
+A run that is over does not need the watcher. The judge looks at the
+assets that are there, writes its verdicts next to them, and the summary
+then knows the pass rate and the cost of an accepted asset:
+
+```bash
+RUN_DIR="/home/couma/scratch/mediafactory/factory/factory-20261215-090753"
+python -m mediagen factory judge --run-dir "${RUN_DIR}"
+python -m mediagen factory summary --run-dir "${RUN_DIR}" --answers docs/homework-3-answers.generated.md
+```
+
+The judge finds the assets by itself: it looks in the run directory and in
+each shard's own directory, because a run that is split over jobs keeps
+the assets of a job in the directory of that job.
+
+## Bringing a run back into the repository
+
+The repository keeps the run of this project, so that the answers in
+`docs/homework-3-answers.generated.md` are the run's own numbers and can
+be checked by anybody. A run that has been judged has two more files than
+the one in the repository, and the copy in the repository has to be made
+again with them:
+
+| File | What it is |
+| --- | --- |
+| `verdicts.jsonl` | the verdicts of the judge, one line per asset |
+| `summary.json` | the summary of the run, with the pass rate in it |
+
+The two files are enough to regenerate the committed ones, and the assets
+are only needed if the run made assets the repository does not have yet:
+
+```bash
+# on the cluster, the two files the judge and the summary wrote
+cp "${RUN_DIR}/verdicts.jsonl" "${RUN_DIR}/summary.json" /tmp/
+
+# into the checkout, over the run the repository keeps
+cp /tmp/verdicts.jsonl /tmp/summary.json data/own_runs/factory_2026-12-15/
+
+# regenerate the committed summary and the answers from the run's own files
+python -m mediagen factory summary --run-dir data/own_runs/factory_2026-12-15 --answers docs/homework-3-answers.generated.md
+```
+
+The assets are copied the same way, one file at a time, and the hashes in
+the metrics file of the shard say which file is which:
+
+```bash
+cp "${RUN_DIR}/shard-0/cards/o01/illustration.png" data/own_runs/factory_2026-12-15/assets/o01/
+```
+
+A test holds the committed answers to what the engine writes, and another
+one holds the committed summary and the committed asset to the run's own
+files, so a number cannot be edited by hand without a test failing.
+

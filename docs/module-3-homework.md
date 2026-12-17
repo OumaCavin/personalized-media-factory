@@ -66,8 +66,15 @@ model in 13.7 to 119.1 s.
 **What the run does not have.** No interruption: every shard is attempt 1,
 so the resume proof is empty and the sixth question has nothing to report
 yet. And no verdicts: the judge has not looked at these assets, so the
-pass rate and the cost of an accepted asset are not measured. Both are one
-command away, and the walkthrough says which.
+pass rate and the cost of an accepted asset are not measured.
+
+Both are one command away, and the walkthrough has both: the judge of a
+finished run is `mediagen factory judge` without the watcher, and the
+summary that reads the verdicts afterwards is `mediagen factory summary`.
+Both write into the run directory, and the repository copy of the run and
+of the answers are regenerated from the run's own files, so the numbers in
+[homework-3-answers.generated.md](homework-3-answers.generated.md) are the
+run's and can be checked by anybody.
 
 The assets of the run are in the repository: the ten illustrations are in
 [the contact sheet of the run](../data/own_runs/factory_2026-12-15/assets/contact-sheet.png),
@@ -264,6 +271,17 @@ the run does not have yet: a verdict from the judge for Q4 and Q9, and an
 interruption for Q6. The judge is one command on the login node, and the
 interruption is one `scancel` and one more submission, and the walkthrough
 has both.
+
+The file is regenerated, not edited. After the judge has run:
+
+```bash
+python -m mediagen factory judge --run-dir "${RUN_DIR}"
+python -m mediagen factory summary --run-dir "${RUN_DIR}" --answers docs/homework-3-answers.generated.md
+```
+
+and the two answers that were empty carry the pass rate and the cost of an
+accepted asset of this run. The sixth answer is the one that needs a run
+that was interrupted, and that is the capstone of 16 January 2027.
 
 ## Learning in public
 

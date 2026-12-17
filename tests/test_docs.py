@@ -799,6 +799,15 @@ def test_the_walkthroughs_point_at_the_key_document():
         assert "llm-key.md" in path.read_text(encoding="utf-8"), path.name
 
 
+def test_the_module3_walkthrough_holds_the_steps_that_are_left():
+    """The judge of a finished run, and the copy back into the repository."""
+    text = (REPO_ROOT / "docs" / "module-3-walkthrough.md").read_text(encoding="utf-8")
+    assert "mediagen factory judge --run-dir" in text
+    assert "mediagen factory summary --run-dir" in text
+    assert "verdicts.jsonl" in text
+    assert "data/own_runs/factory_2026-12-15" in text
+
+
 def test_the_committed_module3_answers_are_what_the_engine_generates(tmp_path):
     """The answers file is the run's own, and not a prose.
 
