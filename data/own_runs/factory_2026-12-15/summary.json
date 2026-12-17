@@ -37,6 +37,7 @@
   },
   "stop_reason": "",
   "breaches": [],
+  "generated_at": "2026-12-15T16:19:28.127941+00:00",
   "prediction": {
     "records": 10,
     "jobs": 5,
@@ -129,6 +130,5 @@
     "clip_median_s": 186.781,
     "illustration_now_s": 1.3884755950421095,
     "illustration_delta_s": 0.033
-  },
-  "generated_at": "2026-12-16T08:39:23.868412+00:00"
+  }
 }

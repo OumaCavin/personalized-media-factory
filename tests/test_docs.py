@@ -855,6 +855,45 @@ def test_the_committed_summary_is_the_summary_of_the_committed_run():
         assert committed[key] == fresh[key], key
 
 
+def test_the_summary_is_dated_by_the_run_and_not_by_the_moment_it_was_written(
+    tmp_path,
+):
+    """Regenerating the summary has to produce the same file.
+
+    The Module 1 answers taught this the hard way: a file that carried the
+    moment it was rendered changed on every rendering, and the diff said
+    nothing about the run.
+    """
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    run = tmp_path / "run"
+    shutil.copytree(FACTORY_RUN, run)
+    written: list[str] = []
+    for _ in range(2):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "mediagen",
+                "factory",
+                "summary",
+                "--run-dir",
+                str(run),
+            ],
+            capture_output=True,
+            text=True,
+            cwd=REPO_ROOT,
+            env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
+        )
+        assert result.returncode == 0, result.stderr
+        written.append((run / "summary.json").read_text(encoding="utf-8"))
+    assert written[0] == written[1]
+    assert json.loads(written[0])["generated_at"].startswith("2026-12-15")
+
+
 def test_the_committed_factory_asset_is_the_one_the_run_recorded():
     """The asset in the repository is the file the run recorded."""
     import hashlib

@@ -53,6 +53,23 @@ def _rounded(value: float | None) -> float | None:
     return round(value, 2) if value is not None else None
 
 
+def _generated_at(logs: list[tuple[int, EventLog]]) -> str:
+    """When the run was over, as the log says it.
+
+    The summary is dated by the run and not by the moment it was written,
+    so regenerating it on another machine produces the same file. A file
+    that carries the time of the rendering changes on every rendering, and
+    the diff says nothing about the run.
+    """
+    stamps = [
+        event.at
+        for _, log in logs
+        for event in log.events
+        if event.at
+    ]
+    return max(stamps) if stamps else ""
+
+
 def _shard_logs(run_dir: Path) -> list[tuple[int, EventLog]]:
     """Every event log of the run, by shard."""
     logs: list[tuple[int, EventLog]] = []
@@ -348,6 +365,7 @@ def summarise(
         ),
         "breaches": logged_breaches
         or [breach.to_dict() for breach in (limits.breaches if limits else [])],
+        "generated_at": _generated_at(logs),
     }
 
     if plan is not None:
@@ -374,11 +392,18 @@ def summarise(
 
 
 def save_summary(summary: dict[str, Any], run_dir: str | Path) -> Path:
-    """Write the summary of a run."""
-    from datetime import datetime, timezone
+    """Write the summary of a run.
 
+    The date in it is the date of the run, taken out of the event log, and
+    not the moment the file was written. Regenerating the summary on
+    another machine therefore produces the same file, and a diff of the
+    file means the run changed.
+    """
     summary = dict(summary)
-    summary["generated_at"] = datetime.now(timezone.utc).isoformat()
+    if not summary.get("generated_at"):
+        from datetime import datetime, timezone
+
+        summary["generated_at"] = datetime.now(timezone.utc).isoformat()
     target = Path(run_dir) / "summary.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(summary, indent=2) + chr(10), encoding="utf-8")
