@@ -104,6 +104,16 @@ export MEDIAGEN_LLM_API_KEY="$(cat ~/scratch/mediafactory/secrets/token_factory_
 python -m mediagen factory judge --run-dir "${RUN_DIR}" --watch --interval 60
 ```
 
+Before the run starts, it is worth checking that the key can pay for a
+call. The listing of the models is free and says nothing about the
+balance: a key with an empty balance lists the models as happily as a
+key with a full one. The check that shows the balance makes one call
+that costs almost nothing, and it is the same command for every
+endpoint:
+
+```bash
+curl -sS https://api.tokenfactory.nebius.com/v1/chat/completions -H "Authorization: Bearer ${MEDIAGEN_LLM_API_KEY}" -H "Content-Type: application/json" -d '{"model":"zai-org/GLM-5.3-Flash","messages":[{"role":"user","content":"ping"}],"max_tokens":1}'
+```
 It judges the assets that are there and waits for the ones that are not.
 Every verdict is appended to `verdicts.jsonl`, and the worker reads that
 file between records, so the minimum acceptance rate is a limit of the run
@@ -240,6 +250,20 @@ The judge finds the assets by itself: it looks in the run directory and in
 each shard's own directory, because a run that is split over jobs keeps
 the assets of a job in the directory of that job.
 
+## When the judge does not answer
+
+A judge that fails is a run without verdicts, and the summary then says
+that nothing was judged. The failures are few, and each of them says
+what it is in the message:
+
+| What happens | What it means | What to do |
+| --- | --- | --- |
+| `credit_balance_exhausted`, status 402 | the key is good and the balance behind it is empty | the command prints the steps itself: see [llm-key.md](llm-key.md) |
+| `token is not present`, status 401 | the header never reached the endpoint | the key is not exported in this shell, or the command was pasted without the `-H` header |
+| the judge answers `error` | the model does not read images | it cannot be the judge: give a vision model with `--judge-model` |
+| the judge hangs | it is waiting for an endpoint that answers slowly | the judge runs on the login node; a compute node has no route out to the internet |
+| the summary says that nothing was judged | there is no `verdicts.jsonl` in the run directory | the judge writes it next to the assets; the summary reads that file and nothing else |
+| the judge fails on the first asset and on no other | the model answered in the wrong shape | the validator asks again and then gives up; run the command again |
 ## Bringing a run back into the repository
 
 The repository keeps the run of this project, so that the answers in

@@ -225,6 +225,8 @@ end when they are done, so in the normal case there is nothing to cancel.
 | Symptom | Cause | What to do |
 | --- | --- | --- |
 | `Set MEDIAGEN_LLM_API_KEY` | no key in the environment | export it, and check that the shell the agent runs in is the one you exported it in |
+| `token is not present` | the header never reached the endpoint | the key is not exported in this shell, or the command was pasted without the `-H` header |
+| `credit_balance_exhausted` | the key is good and the balance behind it is empty | the command prints the steps itself: put credit behind the Token Factory balance, or point the agent at another endpoint. See [llm-key.md](llm-key.md) |
 | `the endpoint at http://... could not be reached` | the login node cannot reach the compute node | check the address of the node, and run the agent on the node if it cannot |
 | `the job 63600 ended without writing .../metrics.json` | the job failed | read the log in `$SCRATCH_ROOT/logs/agent_<job id>.out`; the usual cause is that the weights are not in the cache |
 | `the driver on this node reports no usable GPU` | the node's card or driver is broken | the job submits itself again without that node. If it keeps happening, report the node to the cluster admins |
