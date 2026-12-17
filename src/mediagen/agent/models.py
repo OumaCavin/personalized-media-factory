@@ -33,6 +33,90 @@ class MissingApiKey(RuntimeError):
     """The agent needs an LLM endpoint, and none was configured."""
 
 
+#: The words an endpoint uses when the account behind the key has no
+#: money left. The status code alone does not tell the two failures
+#: apart: a key that is not allowed answers 401, and a key with no
+#: balance behind it answers 402.
+BILLING_MARKERS = (
+    "credit_balance_exhausted",
+    "insufficient_quota",
+    "payment required",
+    "exhausted your budget",
+)
+
+
+def is_billing_error(exc: BaseException) -> bool:
+    """Did the endpoint answer because the account has no money left?
+
+    A key that authenticates and an account that can pay are two
+    different things, and the failure says which one ran out: a bad key
+    is a 401 with "token is not present", and an empty balance is a 402
+    with "credit_balance_exhausted". The message of the second one is
+    useless on its own, because the balance it is about is in the billing
+    page of the console and not in the code.
+    """
+    if getattr(exc, "status_code", None) == 402:
+        return True
+    text = str(exc).lower()
+    return any(marker in text for marker in BILLING_MARKERS)
+
+
+def billing_message() -> str:
+    """What to do when the balance is empty, in the order that works.
+
+    The steps are the ones a reader can follow without asking anybody:
+    where each balance is, which one of the two pays for the calls, and
+    what to point the judge at when the money is in the other one.
+    """
+    return """The key authenticated, and the balance behind it is empty.
+
+The endpoint answered 402 (credit_balance_exhausted). A key that was not
+allowed would have answered 401 and "token is not present", so the key is
+good and the account cannot pay for the call.
+
+Nebius has two balances, and they pay for different things:
+
+  Token Factory  https://tokenfactory.nebius.com, your balance, Top up
+                 This is the one that pays for language model calls, and
+                 this is the one that is empty.
+
+  AI Cloud       https://console.nebius.com, Manage -> Billing
+                 This one pays for GPU Jobs, Endpoints and Serverless AI.
+                 It does not pay for Token Factory calls.
+
+Three ways out, in the order they are worth trying:
+
+1. Put credit behind the Token Factory balance. The course sends a Token
+   Factory promo code in an email of its own, separate from the AI Cloud
+   code. Sign in at https://tokenfactory.nebius.com, open the balance,
+   choose Top up -> With promo code, paste the code and apply it. The
+   balance and the transactions afterwards show what was added.
+
+2. Point the judge at another OpenAI-compatible endpoint. The base URL,
+   the key and the model all come from the environment:
+
+     export MEDIAGEN_LLM_BASE_URL="https://api.tokenfactory.eu-south1.nebius.com/v1/"
+     export MEDIAGEN_LLM_API_KEY="$(cat ~/scratch/mediafactory/secrets/other_key)"
+     python -m mediagen factory judge --run-dir "${RUN_DIR}" --judge-model "<a vision model>"
+
+3. Serve a model yourself and point the judge at that. The AI Cloud
+   balance pays for a Serverless AI endpoint, and the endpoint speaks the
+   same API, so the credit that sits in AI Cloud can be spent after all:
+
+     export MEDIAGEN_LLM_BASE_URL="<the public endpoint URL from the console>/v1"
+     export MEDIAGEN_LLM_API_KEY="<the token of the endpoint>"
+     python -m mediagen factory judge --run-dir "${RUN_DIR}" --judge-model "<a vision model>"
+
+   The endpoint has to run a model that can see an image. The steps to
+   create one are in the Serverless AI tutorial:
+   https://docs.nebius.com/serverless/tutorials/deploy-model
+
+Check the balance before a long run, with one call that costs almost
+nothing:
+
+  curl -sS https://api.tokenfactory.nebius.com/v1/chat/completions -H "Authorization: Bearer ${MEDIAGEN_LLM_API_KEY}" -H "Content-Type: application/json" -d '{"model":"zai-org/GLM-5.3-Flash","messages":[{"role":"user","content":"ping"}],"max_tokens":1}'
+"""
+
 def llm_settings() -> tuple[str, str, str]:
     """The base URL, the API key and the model the agent runs on.
 

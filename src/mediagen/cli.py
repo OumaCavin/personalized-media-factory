@@ -750,6 +750,22 @@ def cmd_verify(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------
 # agent
 # --------------------------------------------------------------------------
+def _llm_failure(exc: BaseException) -> str:
+    """The message for a failed call to the language model.
+
+    A failure of the balance is the one a reader can fix, so it is
+    written out as the steps that fix it. Every other failure is a bug,
+    a network problem or a model that answered in the wrong shape, and
+    for those the traceback says more than a sentence does, so it is
+    raised again.
+    """
+    from mediagen.agent.models import billing_message, is_billing_error
+
+    if is_billing_error(exc):
+        return billing_message()
+    raise exc
+
+
 def cmd_agent(args: argparse.Namespace) -> int:
     """Run the Module 2 questions and write the answers.
 
@@ -809,15 +825,18 @@ def cmd_agent(args: argparse.Namespace) -> int:
     print(f"questions : {', '.join(str(number) for number in questions)}")
     print()
 
-    answers = asyncio.run(
-        run_all(
-            backend,
-            model,
-            args.judge_model,
-            questions=questions,
-            replay_backend=replay,
+    try:
+        answers = asyncio.run(
+            run_all(
+                backend,
+                model,
+                args.judge_model,
+                questions=questions,
+                replay_backend=replay,
+            )
         )
-    )
+    except Exception as exc:
+        raise SystemExit(_llm_failure(exc))
 
     text = render(answers, backend.name, args.judge_model)
     print()
@@ -869,6 +888,8 @@ def cmd_showcase(args: argparse.Namespace) -> int:
         )
     except MissingApiKey as exc:
         raise SystemExit(str(exc))
+    except Exception as exc:
+        raise SystemExit(_llm_failure(exc))
     finally:
         if backend is not None:
             backend.cleanup()
@@ -1043,6 +1064,8 @@ def cmd_factory_judge(args: argparse.Namespace) -> int:
         result = asyncio.run(judge_once())
     except MissingApiKey as exc:
         raise SystemExit(str(exc))
+    except Exception as exc:
+        raise SystemExit(_llm_failure(exc))
 
     print(
         f"judged {result['judged']} assets, {result['accepted']} passed "
@@ -1054,7 +1077,10 @@ def cmd_factory_judge(args: argparse.Namespace) -> int:
         try:
             while True:
                 time_mod.sleep(args.interval)
-                result = asyncio.run(judge_once())
+                try:
+                    result = asyncio.run(judge_once())
+                except Exception as exc:
+                    raise SystemExit(_llm_failure(exc))
                 print(
                     f"judged {result['judged']} assets, {result['accepted']} passed "
                     f"({result['pass_rate']:.2f}%)"

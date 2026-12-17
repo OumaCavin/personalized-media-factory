@@ -18,7 +18,7 @@ import pytest
 from mediagen.agent.backends import ReplayBackend
 from mediagen.agent.card import Card, KEYFRAME_BATCHES, fixtures_dir, gate
 from mediagen.agent.judge import Review
-from mediagen.agent.models import NamedCallback
+from mediagen.agent.models import NamedCallback, billing_message, is_billing_error
 from mediagen.agent.runner import (
     CASES,
     FULL_BRIEF,
@@ -254,6 +254,55 @@ def test_the_fixtures_are_the_bytes_the_course_published():
         assert _digest(name) == digest, name
         assert digest in readme, name
 
+
+class FakeHttpError(Exception):
+    """What an endpoint answers when the account cannot pay.
+
+    The exception carries the status code, the way the client of the
+    endpoint carries it, and the message of the answer is the message
+    of the service.
+    """
+
+    def __init__(self, message: str, status_code: int) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def test_an_empty_balance_is_told_apart_from_a_key_that_is_not_allowed():
+    """The two failures need two different fixes, so they are two things.
+
+    A key that is not allowed is a key that was not exported or was
+    pasted wrong. A key with no money behind it is a key that is
+    perfectly good and needs money behind it.
+    """
+    empty = FakeHttpError("credit_balance_exhausted: budget gone", 402)
+    missing = FakeHttpError("token is not present", 401)
+    assert is_billing_error(empty)
+    assert not is_billing_error(missing)
+    assert not is_billing_error(RuntimeError("the model answered oddly"))
+
+
+def test_the_balance_is_recognised_from_the_message_alone():
+    """Not every client carries the status code in the exception."""
+    assert is_billing_error(RuntimeError("status_code: 402 credit_balance_exhausted"))
+    assert is_billing_error(RuntimeError("You have exhausted your budget."))
+
+
+def test_the_message_names_both_balances_and_a_way_out():
+    """The message is what a reader acts on, so it has to be complete.
+
+    It has to say which balance is empty, where the other one is, and
+    what to set in the environment when the credit is in the other one.
+    """
+    text = billing_message()
+    for phrase in (
+        "tokenfactory.nebius.com",
+        "console.nebius.com",
+        "MEDIAGEN_LLM_BASE_URL",
+        "MEDIAGEN_LLM_API_KEY",
+        "With promo code",
+    ):
+        assert phrase in text, phrase
 
 def await_run(coroutine):
     """Run one coroutine to the end.
