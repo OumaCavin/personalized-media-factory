@@ -32,11 +32,7 @@ route out to the internet.
 RUN_ID=factory-$(date -u '+%Y%m%d-%H%M%S')
 RUN_DIR="${MEDIAGEN_SCRATCH_ROOT:-/scratch/lustre/users/$USER/mediafactory}/factory/${RUN_ID}"
 
-python -m mediagen factory plan \
-  --run-id "${RUN_ID}" \
-  --run-dir "${RUN_DIR}" \
-  --shards 5 \
-  --video-count 10
+python -m mediagen factory plan --run-id "${RUN_ID}" --run-dir "${RUN_DIR}" --shards 5 --video-count 10
 ```
 
 It prints the prediction and writes three things into the run directory:
@@ -105,10 +101,7 @@ how it is stored, and the three checks that say whether it works.
 # once per shell, on the login node
 export MEDIAGEN_LLM_API_KEY="$(cat ~/scratch/mediafactory/secrets/token_factory_key)"
 
-python -m mediagen factory judge \
-  --run-dir "${RUN_DIR}" \
-  --watch \
-  --interval 60
+python -m mediagen factory judge --run-dir "${RUN_DIR}" --watch --interval 60
 ```
 
 It judges the assets that are there and waits for the ones that are not.
@@ -186,9 +179,7 @@ The second number has to be zero.
 ## 6. The summary
 
 ```bash
-python -m mediagen factory summary \
-  --run-dir "${RUN_DIR}" \
-  --answers docs/homework-3-answers.generated.md
+python -m mediagen factory summary --run-dir "${RUN_DIR}" --answers docs/homework-3-answers.generated.md
 ```
 
 It reads the plan, the event logs and the verdicts, and writes

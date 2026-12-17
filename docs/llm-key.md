@@ -85,14 +85,24 @@ wc -c < ~/scratch/mediafactory/secrets/token_factory_key
 
 # 3. does it authenticate, and can the project see the judge's model?
 #    this listing is free, it costs no tokens
-curl -sS https://api.tokenfactory.nebius.com/v1/models \
-  -H "Authorization: Bearer ${MEDIAGEN_LLM_API_KEY}" \
-  | python -c "import json,sys; d=json.load(sys.stdin)['data']; print(len(d),'models'); print([m['id'] for m in d][:12])"
+curl -sS https://api.tokenfactory.nebius.com/v1/models -H "Authorization: Bearer ${MEDIAGEN_LLM_API_KEY}" | python -c "import json,sys; d=json.load(sys.stdin)['data']; print(len(d),'models'); print([m['id'] for m in d][:12])"
 ```
+
+The command is on one line on purpose. A command split over several lines
+with a backslash at the end of each one breaks the moment a blank line
+follows the backslash, and then the first line runs on its own — without
+the header, which is how an API answers `token is not present` while the
+key is perfectly good.
 
 If `zai-org/GLM-5.3-Flash` is in that list, the judge runs as it is. If it
 is not, pick any vision model from the list and give it to the command
 with `--judge-model`.
+
+The key itself can be checked without printing it:
+
+```bash
+[ -n "${MEDIAGEN_LLM_API_KEY}" ] && echo "the key is set, ${#MEDIAGEN_LLM_API_KEY} characters" || echo "the key is missing from this shell"
+```
 
 ## What the key is used for
 
