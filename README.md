@@ -201,6 +201,13 @@ The answers are in [docs/module-3-homework.md](docs/module-3-homework.md),
 and the steps are in
 [docs/module-3-walkthrough.md](docs/module-3-walkthrough.md).
 
+Module 4 has no homework: it is the evaluation, the traces, the service
+level objective and the go or no-go, and it is what the capstone is
+scored on. The lessons are in
+[docs/module-4-observability.md](docs/module-4-observability.md), the
+review is in [docs/readiness.md](docs/readiness.md), and the brief the
+reviewers read is in [docs/capstone-brief.md](docs/capstone-brief.md).
+
 
 ## Repository layout
 
@@ -247,7 +254,7 @@ scripts/                build the image, run the Job, re-derive the numbers
                         the resume
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  309 tests, including cross checks against published results
+tests/                  312 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
@@ -256,6 +263,9 @@ docs/
   module-2-homework.md      the six answers, and what each one was measured from
   module-3-walkthrough.md   the factory's homework as concrete steps
   module-3-homework.md      the ten answers, and the shape of the run behind them
+  module-4-observability.md the Module 4 lessons applied to this project
+  readiness.md              the five rows of the readiness review, with the decision
+  capstone-brief.md         the one page the capstone reviewers read
 
   homework-3-answers.generated.md      the ten answers, generated from the run
   homework-3-form-answers.generated.md the four answers of the submission form

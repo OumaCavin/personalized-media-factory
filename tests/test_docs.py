@@ -846,6 +846,59 @@ def test_the_test_count_in_the_documents_is_the_real_one():
     for path in (README, COST_MODEL):
         assert f"{collected} tests" in path.read_text(encoding="utf-8"), path.name
 
+def test_the_module_4_document_quotes_the_numbers_of_the_run():
+    """The Module 4 document has to carry the numbers of the run.
+
+    A number in prose drifts. The three numbers of lesson 4.3 and the
+    bill of the run are the ones a reader checks against the run
+    folder, so they are checked here.
+    """
+    text = (REPO_ROOT / "docs" / "module-4-observability.md").read_text(
+        encoding="utf-8"
+    )
+    metrics = json.loads(
+        (REPO_ROOT / "data" / "own_runs" / "factory_2026-12-21" /
+         "trace_metrics.json").read_text(encoding="utf-8")
+    )
+    assert f"{metrics['p95_time_per_asset_s']:.2f}" in text
+    assert f"{metrics['fixed_cost_share']:.3f}" in text
+    assert "$0.416752" in text
+    assert "mediagen factory traces" in text
+    assert "mediagen factory slo" in text
+    assert "mediagen factory secrets-scan" in text
+    assert "mediagen factory evals" in text
+    assert "mediagen factory publish" in text
+
+
+def test_the_readiness_review_has_five_rows_and_a_decision():
+    """The review has the five rows of the lesson and a written decision."""
+    text = (REPO_ROOT / "docs" / "readiness.md").read_text(encoding="utf-8")
+    for row in (
+        "Interruption recovery",
+        "Safety",
+        "Permissions",
+        "Model licences",
+        "AI-content marking",
+    ):
+        assert row in text, row
+    assert "**Decision**" in text
+    assert "no-go" in text
+    # Every red row has an owner and a date.
+    assert text.count("Cavin Otieno") >= 3
+
+
+def test_the_capstone_brief_carries_the_slo_and_the_decision():
+    """The one page the reviewers read has to hold the numbers."""
+    text = (REPO_ROOT / "docs" / "capstone-brief.md").read_text(encoding="utf-8")
+    metrics = json.loads(
+        (REPO_ROOT / "data" / "own_runs" / "factory_2026-12-21" /
+         "trace_metrics.json").read_text(encoding="utf-8")
+    )
+    assert f"{metrics['p95_time_per_asset_s']:.2f}" in text
+    assert "factory-20261221-071720" in text
+    assert "No-go" in text
+    assert "Judge agreement with human labels" in text
+
 def test_the_key_document_holds_the_steps_of_an_empty_balance():
     """A balance that ran out has to be fixable from the document.
 
