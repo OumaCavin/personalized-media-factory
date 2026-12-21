@@ -28,3 +28,8 @@ nohup.out
 .env.*
 !.env.example
 .coverage
+
+# The local tracing store of lesson 4.3. The traces of a run are in the
+# run folder; this is the database of the server that shows them.
+mlruns/
+*.db

@@ -27,6 +27,17 @@ gpu = [
 agent = [
   "pydantic-ai-slim[openai]==2.79.0",
 ]
+#: The tracing server of lesson 4.3. The traces of a run are a file of
+#: the run and are written without it; this extra sends them to a server
+#: that has a dashboard.
+tracing = [
+  "mlflow>=3,<4",
+]
+#: The S3-compatible object storage of the capstone. The publish path
+#: has a local backend that needs neither this nor an account.
+storage = [
+  "boto3>=1.34",
+]
 dev = ["pytest>=8.0", "pydantic-ai-slim[openai]==2.79.0"]
 
 [project.scripts]

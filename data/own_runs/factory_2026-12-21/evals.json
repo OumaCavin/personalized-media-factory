@@ -1,0 +1,76 @@
+{
+  "run_id": "factory_2026-12-21",
+  "golden_set": {
+    "assets": 3,
+    "judged": 0,
+    "matching": 0,
+    "agreement": null,
+    "disagreements": [],
+    "reason": "the judge has not been run on the golden set, so there is nothing to agree with yet"
+  },
+  "run": {
+    "assets": 2,
+    "judged": 0,
+    "accepted": 0,
+    "pass_rate": null,
+    "reason": "the judge has not looked at the assets of this run"
+  },
+  "checks": {
+    "summary": {
+      "assets": 2,
+      "passed": 2,
+      "png_header": {
+        "checked": 2,
+        "passed": 2
+      },
+      "complete": {
+        "checked": 2,
+        "passed": 2
+      },
+      "not_flat": {
+        "checked": 2,
+        "passed": 2
+      },
+      "full_bleed": {
+        "checked": 1,
+        "passed": 1
+      }
+    },
+    "assets": [
+      {
+        "asset": "first_frame.png",
+        "role": "frame",
+        "size": [
+          832,
+          480
+        ],
+        "bytes": 424920,
+        "checks": {
+          "png_header": true,
+          "complete": true,
+          "not_flat": true,
+          "full_bleed": true
+        },
+        "dark_edge": false,
+        "passed": true
+      },
+      {
+        "asset": "illustration.png",
+        "role": "illustration",
+        "size": [
+          512,
+          512
+        ],
+        "bytes": 252316,
+        "checks": {
+          "png_header": true,
+          "complete": true,
+          "not_flat": true
+        },
+        "dark_edge": true,
+        "passed": true
+      }
+    ]
+  },
+  "baseline_pass_rate": null
+}

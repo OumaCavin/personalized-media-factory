@@ -1,0 +1,14 @@
+{
+  "success_rate": {
+    "min": 0.8,
+    "why": "The judge is the only thing between the factory and the publisher, so the share of assets it accepts is the share worth publishing. Eight in ten is the line below which a roaster is told to check the prompts rather than the pictures."
+  },
+  "p95_time_per_asset_s": {
+    "max": 240,
+    "why": "The clip model takes about 190 s on this card, so 240 s leaves room for the illustration and the crop without letting one slow record stretch a job past the wall clock of its partition."
+  },
+  "cost_per_accepted_asset_usd": {
+    "max": 0.05,
+    "why": "At the preemptible rate of $0.65 per hour, $0.05 is 277 s of GPU time per accepted asset: the clip, its illustration and a share of the startup and the model load, with nothing left for a second attempt."
+  }
+}

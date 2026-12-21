@@ -1121,6 +1121,306 @@ def cmd_factory_judge(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_factory_traces(args: argparse.Namespace) -> int:
+    """Trace every record of a run, and write the three numbers.
+
+    The traces are written in a file of the run, so they can be read
+    without a tracing server, and they are sent to one as well when
+    there is one to send them to.
+    """
+    from mediagen.factory.plan import Plan
+    from mediagen.factory.traces import (
+        build_traces,
+        trace_metrics,
+        write_trace_metrics,
+        write_traces,
+    )
+
+    run_dir = Path(args.run_dir)
+    plan_path = Path(args.plan) if args.plan else run_dir / "plan.json"
+    plan = Plan.load(plan_path) if plan_path.is_file() else None
+
+    traces, overhead = build_traces(run_dir, plan)
+    metrics = trace_metrics(run_dir, plan, traces, overhead)
+    traces_path = write_traces(run_dir, traces, overhead)
+    metrics_path = write_trace_metrics(run_dir, metrics)
+
+    records = metrics["records"]
+    print(f"run                 : {metrics['run_id']}")
+    print(
+        f"records             : {records['valid']} drawn, "
+        f"{records['reviewed']} reviewed, {records['accepted']} accepted"
+    )
+    print(f"success rate        : {metrics['success_rate']}")
+    print(f"p95 per asset (s)   : {metrics['p95_time_per_asset_s']}")
+    print(f"cost per accepted   : {metrics['cost_per_accepted_asset_usd']}")
+    print(f"fixed cost share    : {metrics['fixed_cost_share']}")
+    print(f"traces              : {traces_path}")
+    print(f"metrics             : {metrics_path}")
+
+    if args.mlflow:
+        from mediagen.factory.observability import export
+
+        result = export(
+            traces,
+            overhead,
+            metrics["run_id"],
+            args.tracking_uri,
+        )
+        print(f"tracing server      : {result['tracking_uri']}")
+        print(f"experiment          : {result['experiment']}")
+    return 0
+
+
+def cmd_factory_slo(args: argparse.Namespace) -> int:
+    """Check a run against its own targets, and write the verdict down.
+
+    A target that cannot be shown fails. The check writes its table
+    into the file of the run and keeps the decision that is written
+    underneath it.
+    """
+    from mediagen.factory.plan import Plan
+    from mediagen.factory.slo import (
+        LABELS,
+        REPORT_FILE,
+        check,
+        load_targets,
+        recovery_evidence,
+        render,
+        secrets_evidence,
+        write_report,
+    )
+    from mediagen.factory.traces import (
+        build_traces,
+        read_trace_metrics,
+        trace_metrics,
+    )
+
+    run_dir = Path(args.run_dir)
+    plan_path = Path(args.plan) if args.plan else run_dir / "plan.json"
+    plan = Plan.load(plan_path) if plan_path.is_file() else None
+    targets = load_targets(args.slo)
+
+    stored = read_trace_metrics(run_dir)
+    if stored is not None:
+        actual = {key: stored.get(key) for key in LABELS}
+        source = "trace_metrics.json (the traces of the run)"
+    else:
+        traces, overhead = build_traces(run_dir, plan)
+        metrics = trace_metrics(run_dir, plan, traces, overhead)
+        actual = {key: metrics.get(key) for key in LABELS}
+        source = "the run's own files"
+
+    rows = check(actual, targets)
+    summary_path = run_dir / "summary.json"
+    summary: dict[str, Any] = {}
+    if summary_path.is_file():
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    recovery, recovery_text = recovery_evidence(summary)
+    secrets, secrets_text = secrets_evidence(run_dir)
+    evidence = [
+        f"Recovery: {recovery}: {recovery_text}",
+        f"Permissions, secrets part: {secrets}: {secrets_text}",
+    ]
+    passed = all(row["pass"] for row in rows)
+    run_id = plan.run_id if plan is not None else run_dir.name
+    path = write_report(
+        run_dir / REPORT_FILE, run_id, render(source, rows, evidence, passed)
+    )
+
+    print(f"source              : {source}")
+    print(f"{'target':<30}{'threshold':>12}{'actual':>14}   result")
+    for row in rows:
+        result = "PASS" if row["pass"] else "FAIL"
+        print(
+            f"{LABELS.get(row['key'], row['key']):<30}"
+            f"{row['target']:>12}{str(row['actual']):>14}   {result}"
+        )
+    print(f"SLO                 : {'PASS' if passed else 'FAIL'}")
+    for line in evidence:
+        print(f"  {line}")
+    print(f"written to          : {path}")
+    return 1 if args.check and not passed else 0
+
+
+def cmd_factory_secrets(args: argparse.Namespace) -> int:
+    """Scan a run folder for credentials, and write the evidence."""
+    from mediagen.factory.secrets import scan, write_report
+
+    run_dir = Path(args.run_dir)
+    report = scan(run_dir)
+    path = write_report(run_dir, report)
+
+    print(f"files scanned : {report['files_scanned']}")
+    print(f"rules         : {len(report['rules'])}")
+    if report["clean"]:
+        print("result        : clean")
+    else:
+        print(f"result        : {len(report['findings'])} possible secrets")
+        for finding in report["findings"]:
+            print(
+                f"  {finding['file']}:{finding['line']} "
+                f"{finding['rule']} ({finding['fingerprint']})"
+            )
+    print(f"written to    : {path}")
+    return 1 if report["findings"] else 0
+
+
+def cmd_factory_evals(args: argparse.Namespace) -> int:
+    """The golden set, the judge against it, and the baseline of the run.
+
+    The agreement of the judge with the human labels is only reported
+    when the judge has run. The checks of the assets are what can be
+    measured without a model, and they are never counted as the judge.
+    """
+    import asyncio
+
+    from mediagen.factory.evals import (
+        EVALS_FILE,
+        LABELS_FILE,
+        agreement,
+        check_assets,
+        picture_files,
+        read_golden_set,
+        read_verdicts,
+        write_labels,
+    )
+    from mediagen.factory.quality import read_verdicts as read_run_verdicts
+
+    run_dir = Path(args.run_dir)
+    golden = read_golden_set(args.golden)
+    labels_path = write_labels(run_dir / LABELS_FILE, golden)
+
+    if args.judge:
+        asyncio.run(_judge_golden_set(args, golden))
+
+    golden_verdicts = read_verdicts(args.golden_verdicts)
+    agreed = agreement(golden, golden_verdicts)
+    if not golden_verdicts:
+        agreed["reason"] = (
+            "the judge has not been run on the golden set, so there is "
+            "nothing to agree with yet"
+        )
+
+    run_verdicts = read_run_verdicts(run_dir)
+    pictures = picture_files(run_dir)
+    checks = check_assets(pictures)
+    accepted = sum(1 for verdict in run_verdicts.values() if verdict == "PASS")
+
+    baseline = {
+        "run_id": run_dir.name,
+        "golden_set": agreed,
+        "run": {
+            "assets": len(pictures),
+            "judged": len(run_verdicts),
+            "accepted": accepted,
+            "pass_rate": (
+                round(accepted / len(run_verdicts), 4) if run_verdicts else None
+            ),
+            "reason": (
+                ""
+                if run_verdicts
+                else "the judge has not looked at the assets of this run"
+            ),
+        },
+        "checks": checks,
+        "baseline_pass_rate": agreed.get("agreement"),
+    }
+    path = run_dir / EVALS_FILE
+    path.write_text(json.dumps(baseline, indent=2) + chr(10), encoding="utf-8")
+
+    print(f"golden set         : {len(golden)} assets with human labels")
+    print(
+        f"judge agreement    : {agreed['agreement']} "
+        f"({agreed['matching']} of {agreed['judged']})"
+    )
+    print(f"judged in the run  : {len(run_verdicts)} of {len(pictures)}")
+    print(f"checks             : {checks['summary']}")
+    print(f"labels             : {labels_path}")
+    print(f"baseline           : {path}")
+    return 0
+
+
+async def _judge_golden_set(
+    args: argparse.Namespace,
+    golden: list[dict[str, str]],
+) -> None:
+    """Run the judge on the golden set, and write the verdicts.
+
+    The brief is the course's own brief, because the golden set is
+    the course's fixtures and a judge with the wrong brief answers a
+    different question.
+    """
+    from mediagen.agent.card import fixtures_dir
+    from mediagen.agent.judge import image_judge_for, judge
+    from mediagen.agent.models import MissingApiKey, token_factory_model
+    from mediagen.agent.runner import FULL_BRIEF, SHORT_BRIEF
+
+    briefs = {"full": FULL_BRIEF, "short": SHORT_BRIEF}
+    rows: list[dict[str, Any]] = []
+    for entry in golden:
+        image = fixtures_dir() / entry["asset"]
+        if not image.is_file():
+            continue
+        agent = image_judge_for(
+            token_factory_model(args.judge_model), briefs.get(entry["brief"], FULL_BRIEF)
+        )
+        for _ in range(args.calls):
+            try:
+                result = await judge(agent, image)
+            except MissingApiKey:
+                raise
+            except Exception as error:  # pragma: no cover - needs a network
+                raise SystemExit(_llm_failure(error)) from error
+            rows.append(
+                {
+                    "asset": entry["asset"],
+                    "label": entry["label"],
+                    "verdict": result.output.verdict,
+                }
+            )
+    target = Path(args.golden_verdicts)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row) + chr(10))
+    print(f"judged {len(rows)} times, written to {target}")
+
+
+def cmd_factory_publish(args: argparse.Namespace) -> int:
+    """Put the assets of a run into object storage, and write the manifest."""
+    from mediagen.factory.plan import Plan
+    from mediagen.factory.storage import publish, write_manifest
+
+    run_dir = Path(args.run_dir)
+    plan_path = Path(args.plan) if args.plan else run_dir / "plan.json"
+    plan = Plan.load(plan_path) if plan_path.is_file() else None
+    run_id = plan.run_id if plan is not None else run_dir.name
+
+    manifest = publish(
+        run_dir,
+        run_id,
+        args.target,
+        backend=args.backend,
+        endpoint_url=args.endpoint_url,
+        prefix=args.prefix,
+        profile=args.profile,
+        dry_run=args.dry_run,
+    )
+    path = write_manifest(run_dir, manifest)
+
+    print(f"backend       : {manifest['backend']}")
+    print(f"target        : {manifest['target']}")
+    print(f"assets        : {manifest['assets']}")
+    print(f"bytes         : {manifest['bytes']}")
+    if args.dry_run:
+        print("dry run       : nothing was uploaded")
+    for key in manifest["keys"][:10]:
+        print(f"  {key}")
+    print(f"manifest      : {path}")
+    return 0
+
+
 # --------------------------------------------------------------------------
 # parser
 # --------------------------------------------------------------------------
@@ -1370,6 +1670,109 @@ def build_parser() -> argparse.ArgumentParser:
         "--interval", type=float, default=30.0, help="how often the watcher looks"
     )
     factory_judge.set_defaults(func=cmd_factory_judge)
+
+    factory_traces = factory_sub.add_parser(
+        "traces",
+        help="trace every record of a run and write the three numbers",
+    )
+    factory_traces.add_argument("--run-dir", required=True)
+    factory_traces.add_argument("--plan", default=None)
+    factory_traces.add_argument(
+        "--mlflow",
+        action="store_true",
+        help="also send the traces to a tracing server",
+    )
+    factory_traces.add_argument(
+        "--tracking-uri",
+        default=None,
+        help="where the tracing server keeps the traces",
+    )
+    factory_traces.set_defaults(func=cmd_factory_traces)
+
+    factory_slo = factory_sub.add_parser(
+        "slo", help="check a run against its own targets"
+    )
+    factory_slo.add_argument("--run-dir", required=True)
+    factory_slo.add_argument("--plan", default=None)
+    factory_slo.add_argument(
+        "--slo",
+        default=str(REPO_ROOT / "data" / "slo.json"),
+        help="the targets of the service level objective",
+    )
+    factory_slo.add_argument(
+        "--check",
+        action="store_true",
+        help="exit 1 when a target is missed",
+    )
+    factory_slo.set_defaults(func=cmd_factory_slo)
+
+    factory_secrets = factory_sub.add_parser(
+        "secrets-scan", help="scan a run folder for credentials"
+    )
+    factory_secrets.add_argument("--run-dir", required=True)
+    factory_secrets.set_defaults(func=cmd_factory_secrets)
+
+    factory_evals = factory_sub.add_parser(
+        "evals", help="the golden set, the judge against it and the baseline"
+    )
+    factory_evals.add_argument("--run-dir", required=True)
+    factory_evals.add_argument(
+        "--golden",
+        default=str(REPO_ROOT / "data" / "eval" / "golden_set.csv"),
+        help="the golden set of human labels",
+    )
+    factory_evals.add_argument(
+        "--golden-verdicts",
+        default=str(REPO_ROOT / "data" / "eval" / "golden_verdicts.jsonl"),
+        help="where the verdicts on the golden set are kept",
+    )
+    factory_evals.add_argument(
+        "--judge",
+        action="store_true",
+        help="run the judge on the golden set first, which needs a key",
+    )
+    factory_evals.add_argument("--judge-model", default=MODEL_NAME)
+    factory_evals.add_argument(
+        "--calls",
+        type=int,
+        default=5,
+        help="how many times the judge looks at each golden asset",
+    )
+    factory_evals.set_defaults(func=cmd_factory_evals)
+
+    factory_publish = factory_sub.add_parser(
+        "publish", help="put the assets of a run into object storage"
+    )
+    factory_publish.add_argument("--run-dir", required=True)
+    factory_publish.add_argument("--plan", default=None)
+    factory_publish.add_argument(
+        "--target",
+        required=True,
+        help="the bucket, or the directory of the local backend",
+    )
+    factory_publish.add_argument(
+        "--backend",
+        choices=("s3", "local"),
+        default="s3",
+        help="the object storage to publish to",
+    )
+    factory_publish.add_argument(
+        "--endpoint-url",
+        default=None,
+        help="the endpoint of an S3-compatible storage",
+    )
+    factory_publish.add_argument("--prefix", default="")
+    factory_publish.add_argument(
+        "--profile",
+        default=None,
+        help="the profile of the credentials to use",
+    )
+    factory_publish.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="write the manifest and upload nothing",
+    )
+    factory_publish.set_defaults(func=cmd_factory_publish)
 
     annotate = sub.add_parser("annotate-startup", help="fill in the machine startup")
     annotate.add_argument("--metrics", required=True)

@@ -28,6 +28,12 @@ The files here are the run's own files, not a transcription of them.
 | `summary.json` | the summary of the run, written by `mediagen factory summary` |
 | `assets/contact-sheet.png` | the ten illustrations, one per origin, in the order of `data/origins.csv` |
 | `assets/o01/` | one complete origin: the illustration, the frame that was fed to the clip model, and the clip |
+| `traces.jsonl` | the trace of every record of the run, and the fixed cost of the run in a trace of its own |
+| `trace_metrics.json` | the three numbers of lesson 4.3, read out of those traces |
+| `evals.json` | the quality baseline: the golden set, the judge against it, and the checks of the assets |
+| `labels.csv` | the human labels of the golden set, as data |
+| `secrets_scan.json` | the scan of the folder for credentials |
+| `slo.md` | the check of the run against the targets, and the decision |
 
 ## What the run measured
 
