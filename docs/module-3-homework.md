@@ -282,6 +282,72 @@ and the two answers that were empty carry the pass rate and the cost of an
 accepted asset of this run. The sixth answer is the one that needs a run
 that was interrupted, and that is the capstone of 16 January 2027.
 
+## The four answers of the submission form
+
+The form of the course asks **four** questions, and they are four of the
+ten above in the wording of the form. The answers are the same numbers,
+read out of the same run, and the file that carries them is written by the
+same command:
+
+```bash
+python -m mediagen factory summary --run-dir "${RUN_DIR}" --answers docs/homework-3-answers.generated.md --form-answers docs/homework-3-form-answers.generated.md
+```
+
+The file is in the repository:
+[homework-3-form-answers.generated.md](homework-3-form-answers.generated.md),
+and a test regenerates it and holds the committed file to it, so a number
+in it cannot drift away from the run it came from.
+
+| Form | Question | Answer | Where it comes from |
+| --- | --- | --- | --- |
+| 1 | How many minutes elapsed from the first Job submission to the end of your run? | **37.6** | the span of the event logs, from the first job that started to the last that finished |
+| 2 | What was the highest number of Spot Jobs running at the same time? | **1** | the busiest moment of the log: the cluster gave the five elements of the array one at a time |
+| 3 | What was the estimated cost of the illustration run, including recovery and reviews, in USD? | **$0.3944** | 2184.1 s of billable time at $0.65 per hour. No Job of this run was killed and none of it was made again, so no recovery is added to it, and no review was paid for |
+| 4 | How many previously saved pictures did the replacement Job draw again? | **not answered yet** | nothing was killed in this run, so there is no replacement Job to count |
+
+**The fourth answer is the one thing this homework still does not have.**
+It is the count of the pictures the replacement Job drew **again**, and it
+has to be zero: the replacement makes the pictures that are missing and
+skips the ones that are already on disk. The worker asks the disk before
+it draws anything, so a picture that is already there is not drawn again,
+and the summary counts the pictures that were drawn again and the ones
+that were saved before the kill.
+
+What is missing is a run that was interrupted. The steps are in the
+walkthrough, and they are four commands:
+
+```bash
+# 1. a fresh run, with an id of its own
+RUN_ID=factory-$(date -u '+%Y%m%d-%H%M%S'); RUN_DIR="${MEDIAGEN_SCRATCH_ROOT:-/scratch/lustre/users/$USER/mediafactory}/factory/${RUN_ID}"
+python -m mediagen factory plan --run-id "${RUN_ID}" --run-dir "${RUN_DIR}" --shards 5 --video-count 10
+sbatch --export=ALL,RUN_ID="${RUN_ID}" --array=0-4 scripts/run_factory_chui.sh
+
+# 2. four or five minutes in, kill that one element
+squeue -u $USER -o "%.12i %.9T %.9M"
+tail -n 5 "${RUN_DIR}/shard-2.events.jsonl"
+scancel <the job id of that element>
+
+# 3. submit the array again with the same run id
+sbatch --export=ALL,RUN_ID="${RUN_ID}" --array=0-4 scripts/run_factory_chui.sh
+
+# 4. the summary reads the attempt numbers and writes the answer
+python -m mediagen factory summary --run-dir "${RUN_DIR}" --answers docs/homework-3-answers.generated.md --form-answers docs/homework-3-form-answers.generated.md
+```
+
+Where the kill lands decides what the resume has to do. The pictures of a
+shard are made in its first minute, a clip takes about three minutes, and a
+shard of two records finishes its first record after four to six minutes.
+A kill while the second record is inside the clip model leaves the first
+record finished and the pictures of the second one saved on disk, which is
+the case the question is about: the replacement makes the clip that is
+missing and draws no picture again.
+
+The `scancel` takes the job id of **one element** of the array, and this
+cluster gives every element its own id: the five elements of the array
+67847 were 67847 to 67851, and `scancel 67849` kills the third of them
+and leaves the other four running. A bare array id would kill all five,
+which is the opposite of what the homework wants.
+
 ## Learning in public
 
 The homework asks for a short post about the run. The draft for Module 3
@@ -295,6 +361,7 @@ after the run, because every number in it comes from the run.
 | Homework URL | <https://github.com/OumaCavin/personalized-media-factory> |
 | The `summary.json` | the file the run writes, in the run directory of the cluster |
 | Learning in public link | the post of the run, drafted in [learning-in-public.md](learning-in-public.md) |
+| FAQ contribution PR or issue URL | the issue to open, written out in [faq-contribution.md](faq-contribution.md) |
 | Time spent on lectures | _your number_ |
 | Time spent on homework | _your number_ |
 

@@ -189,14 +189,15 @@ The second number has to be zero.
 ## 6. The summary
 
 ```bash
-python -m mediagen factory summary --run-dir "${RUN_DIR}" --answers docs/homework-3-answers.generated.md
+python -m mediagen factory summary --run-dir "${RUN_DIR}" --answers docs/homework-3-answers.generated.md --form-answers docs/homework-3-form-answers.generated.md
 ```
 
 It reads the plan, the event logs and the verdicts, and writes
 `summary.json` into the run directory. Nothing in it is typed in.
 
 The answers of the ten questions are written next to it, in the file the
-homework asks for.
+homework asks for, and the four answers of the submission form are written
+in the file beside it.
 
 ## 7. The shapes of the run
 
