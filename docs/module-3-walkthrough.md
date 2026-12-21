@@ -303,3 +303,23 @@ A test holds the committed answers to what the engine writes, and another
 one holds the committed summary and the committed asset to the run's own
 files, so a number cannot be edited by hand without a test failing.
 
+**The summary writes into the run directory, and the run of this project
+is inside the repository.** The command above therefore changes a tracked
+file, `data/own_runs/factory_2026-12-15/summary.json`, and a `git pull`
+after it stops with "Your local changes to the following files would be
+overwritten by merge". The local copy is the same run, summarised by the
+code of the day, and the committed one is the same file with the same
+numbers: nothing is lost by throwing the local copy away.
+
+```bash
+# the pull, after the summary has been run in the checkout
+cd ~/personalized-media-factory-workspace
+git checkout -- data/own_runs/factory_2026-12-15/summary.json
+git pull origin main
+```
+
+The same is true of the plan: it names the records file the way the
+repository writes it, so the plan of the run is the same file on every
+machine, and the judge finds the records wherever the repository is
+checked out.
+
