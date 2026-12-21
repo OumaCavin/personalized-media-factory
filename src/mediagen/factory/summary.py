@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from mediagen.factory.events import STAGES, EventLog
+from mediagen.factory.events import PICTURE_STAGES, STAGES, EventLog
 from mediagen.factory.limits import Limits
 from mediagen.factory.plan import Plan
 from mediagen.factory.quality import read_verdicts
@@ -192,7 +192,10 @@ def _peak_parallelism(logs: list[tuple[int, EventLog]]) -> int:
     return peak
 
 
-def _resume_proof(logs: list[tuple[int, EventLog]]) -> dict[str, Any]:
+def _resume_proof(
+    logs: list[tuple[int, EventLog]],
+    video_sample: set[str] | None = None,
+) -> dict[str, Any]:
     """The proof that the resume did not make anything twice.
 
     A shard that ran more than once was interrupted. The records it had
@@ -201,11 +204,28 @@ def _resume_proof(logs: list[tuple[int, EventLog]]) -> dict[str, Any]:
     ones the resume failed on. The second number has to be zero, and it is
     zero because the worker asks the log what is already there before it
     makes an asset.
+
+    A record is finished when its **last** stage is done: the clip for a
+    record that was animated, and the frame for one that was not. The
+    plan says which records were animated. Without the plan the summary
+    cannot tell a record that was interrupted from one that was never
+    animated, and a record counts as finished as soon as it has any
+    progress.
     """
+
+    def finishes(record_id: str, stage: str) -> bool:
+        """Is this stage the one that finishes this record?"""
+        if video_sample is None:
+            return True
+        last = "clip" if record_id in video_sample else "first_frame"
+        return stage == last
     shards: list[dict[str, Any]] = []
     done_before = 0
     regenerated = 0
     made_again: list[str] = []
+    pictures_before = 0
+    pictures_again = 0
+    pictures_made_again: list[str] = []
     for index, log in logs:
         attempts = log.max_attempt()
         if attempts <= 1:
@@ -213,17 +233,49 @@ def _resume_proof(logs: list[tuple[int, EventLog]]) -> dict[str, Any]:
         earlier = {
             event.record_id
             for event in log.events
-            if event.ok and event.record_id and event.attempt < attempts
+            if event.ok
+            and event.record_id
+            and event.attempt < attempts
+            and finishes(event.record_id, event.stage)
         }
         later = {
             event.record_id
             for event in log.events
-            if event.ok and event.record_id and event.attempt >= attempts
+            if event.ok
+            and event.record_id
+            and event.attempt >= attempts
+            and finishes(event.record_id, event.stage)
         }
         again = sorted(earlier & later)
         done_before += len(earlier)
         regenerated += len(again)
         made_again.extend(again)
+
+        # The pictures are counted one stage at a time, because a record
+        # that was interrupted in the middle of its clip is made again
+        # without the picture under the clip being drawn again.
+        earlier_pictures = {
+            (event.record_id, event.stage)
+            for event in log.events
+            if event.ok
+            and event.record_id
+            and event.attempt < attempts
+            and event.stage in PICTURE_STAGES
+        }
+        later_pictures = {
+            (event.record_id, event.stage)
+            for event in log.events
+            if event.ok
+            and event.record_id
+            and event.attempt >= attempts
+            and event.stage in PICTURE_STAGES
+        }
+        again_pictures = sorted(earlier_pictures & later_pictures)
+        pictures_before += len(earlier_pictures)
+        pictures_again += len(again_pictures)
+        pictures_made_again.extend(
+            f"{record_id}:{stage}" for record_id, stage in again_pictures
+        )
         shards.append(
             {
                 "shard": index,
@@ -231,6 +283,11 @@ def _resume_proof(logs: list[tuple[int, EventLog]]) -> dict[str, Any]:
                 "done_before_interruption": len(earlier),
                 "regenerated_after_resume": len(again),
                 "regenerated": again,
+                "pictures_before_interruption": len(earlier_pictures),
+                "pictures_drawn_again": len(again_pictures),
+                "pictures_drawn_again_ids": [
+                    f"{record_id}:{stage}" for record_id, stage in again_pictures
+                ],
             }
         )
     return {
@@ -239,6 +296,9 @@ def _resume_proof(logs: list[tuple[int, EventLog]]) -> dict[str, Any]:
         "done_before_interruption": done_before,
         "regenerated_after_resume": regenerated,
         "regenerated": sorted(made_again),
+        "pictures_before_interruption": pictures_before,
+        "pictures_drawn_again": pictures_again,
+        "pictures_drawn_again_ids": sorted(pictures_made_again),
     }
 
 
@@ -357,7 +417,10 @@ def summarise(
         "p95_s": _rounded(percentile(list(per_record.values()), 0.95)),
         "image_p50_s": _rounded(percentile(list(per_image.values()), 0.5)),
         "image_p95_s": _rounded(percentile(list(per_image.values()), 0.95)),
-        "resume": _resume_proof(logs),
+        "resume": _resume_proof(
+            logs,
+            video_sample=set(plan.video_sample) if plan is not None else None,
+        ),
         "stop_reason": (
             stop_events[0].error
             if stop_events
@@ -409,6 +472,101 @@ def save_summary(summary: dict[str, Any], run_dir: str | Path) -> Path:
     target.write_text(json.dumps(summary, indent=2) + chr(10), encoding="utf-8")
     return target
 
+
+def render_form_answers(summary: dict[str, Any]) -> str:
+    """The four answers of the submission form, written from the summary.
+
+    The form of the course asks four questions, and they are four of the
+    ten of the homework in the wording of the form. The answers are the
+    same numbers, read out of the same run, and a question the run does
+    not have yet says so rather than carrying a number from somewhere
+    else.
+    """
+    resume = summary.get("resume") or {}
+    interrupted = bool(resume.get("interrupted_shards"))
+
+    def money(value: Any) -> str:
+        return f"${value:.4f}" if isinstance(value, (int, float)) else "not measured"
+
+    recovery = (
+        "The recovery Job is part of that figure."
+        if interrupted
+        else (
+            "No Job of this run was killed and none of it was made again, "
+            "so no recovery is added to it."
+        )
+    )
+    reviews = (
+        "The judge looked at the assets of this run."
+        if summary.get("judged")
+        else (
+            "No review was paid for, because the judge has not looked at "
+            "the assets of this run."
+        )
+    )
+
+    wall_min = summary.get("actual_wall_min", "not measured")
+    peak = summary.get("peak_parallel_jobs", 0)
+    jobs = summary.get("jobs", 0)
+    gpu_seconds = summary.get("gpu_seconds", 0)
+    price = summary.get("price_per_hour", 0)
+    made_again = resume.get("pictures_drawn_again", 0)
+    done_before = resume.get("pictures_before_interruption", 0)
+
+    answers = [
+        (
+            "1. How many minutes elapsed from the first Job submission to "
+            "the end of your run?",
+            f"{wall_min} min, from the first job that started to the last "
+            "that finished.",
+        ),
+        (
+            "2. What was the highest number of Spot Jobs running at the "
+            "same time?",
+            f"{peak} at peak, out of {jobs} jobs in the run.",
+        ),
+        (
+            "3. What was the estimated cost of the illustration run, "
+            "including recovery and reviews, in USD?",
+            f"{money(summary.get('total_cost_usd'))} ({gpu_seconds} s of "
+            f"billable time at ${price:.2f} per hour). {recovery} {reviews}",
+        ),
+        (
+            "4. How many previously saved pictures did the replacement Job "
+            "draw again?",
+            (
+                f"{made_again} pictures were drawn again, out of {done_before} "
+                "that were saved before the kill. The worker asks the disk "
+                "before it draws, so a picture that is already there is not "
+                "drawn again; the clip of a record that was interrupted is "
+                "made again, and a clip is not a picture."
+                if interrupted
+                else (
+                    "not measured: no Job of this run was killed, so there is "
+                    "no replacement Job to count. The number has to be zero, "
+                    "and the run that says so is the one that was interrupted."
+                )
+            ),
+        ),
+    ]
+
+    lines = [
+        "## Homework 3: the four answers of the submission form",
+        "",
+        f"Run: `{summary.get('run_id', 'unknown')}`",
+        "",
+        "These are the four questions the submission form asks, in the "
+        "wording of the form and in its order. They are written from the "
+        "summary of the run, by `mediagen factory summary --form-answers`, "
+        "and every number is read out of the run's own files.",
+        "",
+    ]
+    for question, answer in answers:
+        lines.append(f"**{question}**")
+        lines.append("")
+        lines.append(answer)
+        lines.append("")
+    return chr(10).join(lines)
 
 def render_answers(summary: dict[str, Any]) -> str:
     """The ten answers of Homework 3, written from the summary.

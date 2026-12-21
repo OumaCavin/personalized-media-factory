@@ -33,7 +33,10 @@
     "interrupted_shards": [],
     "done_before_interruption": 0,
     "regenerated_after_resume": 0,
-    "regenerated": []
+    "regenerated": [],
+    "pictures_before_interruption": 0,
+    "pictures_drawn_again": 0,
+    "pictures_drawn_again_ids": []
   },
   "stop_reason": "",
   "breaches": [],

@@ -26,6 +26,13 @@ from typing import Any
 #: The stages a record goes through, in the order it goes through them.
 STAGES = ("illustration", "first_frame", "clip")
 
+#: The stages that produce a picture for a record.
+#:
+#: The clip is an animation of a picture, and not a picture, so a
+#: question about the pictures that were saved and drawn again is
+#: answered by the stages that hold an image.
+PICTURE_STAGES = ("illustration", "first_frame")
+
 #: The stages that cost time but do not make an asset for a record.
 #:
 #: The startup of the machine and the loading of the weights are paid once
