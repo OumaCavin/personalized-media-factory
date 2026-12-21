@@ -54,6 +54,10 @@ STAGE_OUTPUTS = {
     "clip": "clip.mp4",
 }
 
+#: The stages whose assets are recorded in the metrics file. The first
+#: frame is a crop of the illustration and is not an asset of its own.
+ASSET_STAGES = ("illustration", "clip")
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -537,6 +541,11 @@ def run(
                 saved = _load_stage_record(out, stage)
                 if saved is not None:
                     document["steps"][stage] = saved
+                    # The assets of the stage are on disk, and the metrics
+                    # file of the run has to say so: a job that finds the
+                    # work done still reports the whole shard, or the
+                    # run's own files describe less than the run made.
+                    _record_skipped_assets(out, stage_records, stage, document)
                     print(f"{stage}: already on disk, skipping", flush=True)
                     continue
                 print(
@@ -658,6 +667,26 @@ def _limit_breach(events: Any, guard: dict[str, Any]) -> str | None:
     )
     print(f"STOP: {breach.message}", flush=True)
     return breach.message
+
+
+def _record_skipped_assets(
+    out: Path,
+    records: list[Origin],
+    stage: str,
+    document: dict[str, Any],
+) -> None:
+    """The assets of a stage that was skipped because they are on disk.
+
+    The metrics file is the artefact that says what a run produced, and a
+    replacement that skipped a stage must not write a file that describes
+    less than the run made: the pictures are on disk, so the file has to
+    name them.
+    """
+    if stage not in ASSET_STAGES:
+        return
+    for record in records:
+        target = out / "cards" / record.id / STAGE_OUTPUTS[stage]
+        document["assets"].append(_asset_entry(out, record, target))
 
 
 def _asset_entry(out: Path, record: Origin, target: Path) -> dict[str, Any]:

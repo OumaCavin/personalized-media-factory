@@ -61,6 +61,28 @@ def test_a_finished_stage_is_skipped_and_keeps_its_timings(tmp_path):
     )
 
 
+def test_the_assets_of_a_skipped_stage_are_recorded(tmp_path):
+    """A job that finds the work done still reports the whole shard.
+
+    The metrics file is the artefact that says what a run produced, and
+    a replacement that skipped a stage must not write a file that
+    describes less than the run made. The pictures are on disk, so the
+    file has to name them.
+    """
+    _illustrations(tmp_path, count=2)
+    document = {"assets": []}
+    records = list(load_records(RECORDS))[:2]
+    worker._record_skipped_assets(tmp_path, records, "illustration", document)
+    files = {asset["file"] for asset in document["assets"]}
+    assert files == {
+        "cards/o01/illustration.png",
+        "cards/o02/illustration.png",
+    }
+    for asset in document["assets"]:
+        assert asset["bytes"] > 0
+        assert len(asset["sha256"]) == 64
+
+
 def test_the_stages_of_one_run_end_up_in_one_metrics_file(tmp_path):
     """A run split into stages must not lose the earlier stages."""
     _illustrations(tmp_path, count=2)
