@@ -497,6 +497,130 @@ def test_a_record_that_is_made_again_after_the_resume_is_counted(tmp_path):
     assert summary["resume"]["regenerated"] == ["o01"]
 
 
+def test_the_pictures_saved_before_the_kill_are_not_drawn_again(tmp_path):
+    """The proof the submission form asks for, in pictures and not records.
+
+    A record that was interrupted in the middle of its clip is made again
+    after the resume, and the picture under that clip is not: the worker
+    asks the disk before it draws. The two counts are therefore
+    different, and the form asks for the second one.
+    """
+    run = tmp_path / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    write_log(
+        run / "shard-0.events.jsonl",
+        [
+            event("o01", "illustration", 1.2, attempt=1),
+            event("o01", "first_frame", 0.2, attempt=1),
+            event("o01", "clip", 186.0, attempt=1),
+            event("o02", "illustration", 1.3, attempt=1),
+            event("o02", "clip", 186.0, attempt=2),
+        ],
+    )
+    summary = summarise(run)
+    resume = summary["resume"]
+    # the record that was finished before the kill, and the pictures
+    # that were saved before it: three of them, the picture of the
+    # interrupted record among them
+    assert resume["done_before_interruption"] == 1
+    assert resume["pictures_before_interruption"] == 3
+    # and none of them was drawn again
+    assert resume["pictures_drawn_again"] == 0
+    assert resume["regenerated_after_resume"] == 0
+
+
+def test_a_picture_that_is_drawn_again_after_the_resume_is_counted(tmp_path):
+    """The picture count has to be able to fail, or it proves nothing."""
+    run = tmp_path / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    write_log(
+        run / "shard-0.events.jsonl",
+        [
+            event("o01", "illustration", 1.2, attempt=1),
+            event("o01", "illustration", 1.3, attempt=2),
+        ],
+    )
+    summary = summarise(run)
+    assert summary["resume"]["pictures_drawn_again"] == 1
+    assert summary["resume"]["pictures_drawn_again_ids"] == ["o01:illustration"]
+
+def test_the_pictures_saved_before_the_kill_are_not_drawn_again(tmp_path):
+    """The proof the submission form asks for, in pictures and not records.
+
+    A record that was interrupted in the middle of its clip is made again
+    after the resume, and the pictures under that clip are not: the worker
+    asks the disk before it draws. The record was therefore never done
+    before the kill, and it is not one of the items that were done.
+    """
+    run = tmp_path / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    write_log(
+        run / "shard-0.events.jsonl",
+        [
+            event("o01", "illustration", 1.2, attempt=1),
+            event("o01", "first_frame", 0.2, attempt=1),
+            event("o01", "clip", 186.0, attempt=1),
+            event("o02", "illustration", 1.3, attempt=1),
+            event("o02", "first_frame", 0.2, attempt=1),
+            event("o02", "clip", 186.0, attempt=2),
+        ],
+    )
+    plan = build_plan(RECORDS, ["o01", "o02"], "test", shards=1, video_count=2)
+    summary = summarise(run, plan=plan)
+    resume = summary["resume"]
+    # one record was finished before the kill: its clip was done
+    assert resume["done_before_interruption"] == 1
+    assert resume["regenerated_after_resume"] == 0
+    # four pictures were saved before the kill, and none of them was
+    # drawn again: the clip of the interrupted record is not a picture
+    assert resume["pictures_before_interruption"] == 4
+    assert resume["pictures_drawn_again"] == 0
+
+
+def test_a_record_that_was_interrupted_is_not_one_of_the_items_that_were_done(
+    tmp_path,
+):
+    """The item count is the count of the records that were finished.
+
+    A record that was interrupted in the middle of its clip was not done
+    before the kill, so it is not in the count of the items that were,
+    and the resume making it again is not a failure of the resume.
+    """
+    run = tmp_path / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    write_log(
+        run / "shard-0.events.jsonl",
+        [
+            event("o01", "illustration", 1.2, attempt=1),
+            event("o01", "first_frame", 0.2, attempt=1),
+            event("o01", "clip", 186.0, attempt=1),
+            event("o02", "illustration", 1.3, attempt=1),
+            event("o02", "first_frame", 0.2, attempt=1),
+            event("o02", "clip", 186.0, attempt=2),
+        ],
+    )
+    plan = build_plan(RECORDS, ["o01", "o02"], "test", shards=1, video_count=2)
+    summary = summarise(run, plan=plan)
+    assert summary["resume"]["done_before_interruption"] == 1
+    assert summary["resume"]["regenerated_after_resume"] == 0
+
+
+def test_a_picture_that_is_drawn_again_after_the_resume_is_counted(tmp_path):
+    """The picture count has to be able to fail, or it proves nothing."""
+    run = tmp_path / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    write_log(
+        run / "shard-0.events.jsonl",
+        [
+            event("o01", "illustration", 1.2, attempt=1),
+            event("o01", "illustration", 1.3, attempt=2),
+        ],
+    )
+    plan = build_plan(RECORDS, ["o01"], "test", shards=1, video_count=1)
+    summary = summarise(run, plan=plan)
+    assert summary["resume"]["pictures_drawn_again"] == 1
+    assert summary["resume"]["pictures_drawn_again_ids"] == ["o01:illustration"]
+
 def test_a_shard_that_was_not_interrupted_is_not_part_of_the_proof(tmp_path):
     run = tmp_path / "run"
     run.mkdir(parents=True, exist_ok=True)

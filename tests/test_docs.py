@@ -23,6 +23,7 @@ COST_MODEL = REPO_ROOT / "docs" / "cost-model.md"
 WALKTHROUGH = REPO_ROOT / "docs" / "module-1-walkthrough.md"
 MODULE3_HOMEWORK = REPO_ROOT / "docs" / "module-3-homework.md"
 MODULE3_ANSWERS = REPO_ROOT / "docs" / "homework-3-answers.generated.md"
+MODULE3_FORM_ANSWERS = REPO_ROOT / "docs" / "homework-3-form-answers.generated.md"
 LLM_KEY = REPO_ROOT / "docs" / "llm-key.md"
 
 #: The run of the Module 3 factory, with its own files.
@@ -924,6 +925,98 @@ def test_the_committed_module3_answers_are_what_the_engine_generates(tmp_path):
     committed = MODULE3_ANSWERS.read_text(encoding="utf-8")
     assert out.read_text(encoding="utf-8") == committed
 
+
+def test_the_committed_form_answers_are_what_the_engine_generates(tmp_path):
+    """The file of the four answers is generated, like the other one.
+
+    The submission form asks four questions and the homework asks ten,
+    and both files are written by the same command from the same run. A
+    number cannot be edited by hand in either of them.
+    """
+    import os
+    import subprocess
+    import sys
+
+    out = tmp_path / "form-answers.md"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mediagen",
+            "factory",
+            "summary",
+            "--run-dir",
+            str(FACTORY_RUN),
+            "--answers",
+            str(tmp_path / "answers.md"),
+            "--form-answers",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
+    )
+    assert result.returncode == 0, result.stderr
+    committed = MODULE3_FORM_ANSWERS.read_text(encoding="utf-8")
+    assert out.read_text(encoding="utf-8") == committed
+
+
+def test_the_form_answers_are_the_four_questions_of_the_form():
+    """The form asks four questions, in its order, and they are these."""
+    text = MODULE3_FORM_ANSWERS.read_text(encoding="utf-8")
+    for number, phrase in enumerate(
+        (
+            "How many minutes elapsed from the first Job submission",
+            "What was the highest number of Spot Jobs running at the same time",
+            "What was the estimated cost of the illustration run",
+            "How many previously saved pictures did the replacement Job draw again",
+        ),
+        start=1,
+    ):
+        assert f"**{number}. {phrase}" in text, number
+
+
+def test_the_form_answers_carry_the_numbers_of_the_run():
+    """The four answers are the numbers of the run, not a second copy.
+
+    They are read out of the summary, so the wall clock, the peak and
+    the cost of the form answers are the ones of the ten answers.
+    """
+    from mediagen.factory.plan import Plan
+    from mediagen.factory.summary import summarise
+
+    plan = Plan.load(FACTORY_RUN / "plan.json")
+    summary = summarise(FACTORY_RUN, plan=plan)
+    form = MODULE3_FORM_ANSWERS.read_text(encoding="utf-8")
+    assert f"{summary['actual_wall_min']} min" in form
+    assert f"{summary['peak_parallel_jobs']} at peak" in form
+    assert f"${summary['total_cost_usd']:.4f}" in form
+    assert f"{summary['gpu_seconds']} s" in form
+
+def test_the_module3_homework_holds_the_four_answers_of_the_form():
+    """The form asks four questions, and the document says which they are.
+
+    The form of the course is not the same as the homework file of the
+    course: the file has ten questions and the form has four. The
+    document holds both, so that a reader knows which file to fill.
+    """
+    text = MODULE3_HOMEWORK.read_text(encoding="utf-8")
+    assert "homework-3-form-answers.generated.md" in text
+    for phrase in (
+        "How many minutes elapsed from the first Job submission",
+        "What was the highest number of Spot Jobs running at the same time",
+        "What was the estimated cost of the illustration run",
+        "How many previously saved pictures did the replacement Job draw again",
+    ):
+        assert phrase in text, phrase
+
+
+def test_the_walkthrough_writes_the_answers_of_the_form_as_well():
+    """One command writes the ten answers and the four answers."""
+    text = (REPO_ROOT / "docs" / "module-3-walkthrough.md").read_text(encoding="utf-8")
+    assert "--form-answers" in text
+    assert "homework-3-form-answers.generated.md" in text
 
 def test_the_committed_summary_is_the_summary_of_the_committed_run():
     """The summary in the repository is the one the run's files produce."""

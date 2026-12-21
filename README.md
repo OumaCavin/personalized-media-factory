@@ -243,7 +243,7 @@ scripts/                build the image, run the Job, re-derive the numbers
                         the resume
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  274 tests, including cross checks against published results
+tests/                  282 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
@@ -252,6 +252,8 @@ docs/
   module-2-homework.md      the six answers, and what each one was measured from
   module-3-walkthrough.md   the factory's homework as concrete steps
   module-3-homework.md      the ten answers, and the shape of the run behind them
+  homework-3-answers.generated.md      the ten answers, generated from the run
+  homework-3-form-answers.generated.md the four answers of the submission form
   llm-key.md                the language model key: where it comes from, where it
                             lives on a shared cluster, and how to check it
   cost-model.md             the F/N + c derivation, sources and caveats
