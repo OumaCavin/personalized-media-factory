@@ -246,7 +246,7 @@ scripts/                build the image, run the Job, re-derive the numbers
                         the resume
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  286 tests, including cross checks against published results
+tests/                  287 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
@@ -262,7 +262,7 @@ docs/
   cost-model.md             the F/N + c derivation, sources and caveats
   capstone-proposal.md      the Module 1 capstone proposal
   learning-in-public.md     post drafts and the seven links to collect
-  faq-contribution.md       the FAQ proposal to open, ready to paste
+  faq-contribution.md       the FAQ contribution, opened as issue 630
 ```
 
 ## Running it

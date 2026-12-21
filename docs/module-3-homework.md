@@ -413,7 +413,7 @@ after the run, because every number in it comes from the run.
 | Homework URL | <https://github.com/OumaCavin/personalized-media-factory> |
 | The `summary.json` | the file the run writes, in the run directory of the cluster |
 | Learning in public link | the post of the run, drafted in [learning-in-public.md](learning-in-public.md) |
-| FAQ contribution PR or issue URL | the issue to open, written out in [faq-contribution.md](faq-contribution.md) |
+| FAQ contribution PR or issue URL | <https://github.com/DataTalksClub/faq/issues/630>, opened on 21 December 2026 and in review. The question and the answer are written out in [faq-contribution.md](faq-contribution.md) |
 | Time spent on lectures | _your number_ |
 | Time spent on homework | _your number_ |
 

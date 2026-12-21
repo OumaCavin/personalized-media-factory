@@ -305,9 +305,9 @@ and the only lever is how many origins it produces before the job ends.
 | Learning in public links | Up to seven. Drafts for three channels are in [learning-in-public.md](learning-in-public.md), and the last section lists the seven links worth posting as they happen |
 | Time spent on lectures | _your number_ |
 | Time spent on homework | _your number_ |
-| FAQ contribution PR or issue URL | A new FAQ entry is an issue, opened from the proposal template of the FAQ repository: <https://github.com/DataTalksClub/faq/issues/new?template=faq-proposal.yml>. The question and the answer are written out in [faq-contribution.md](faq-contribution.md), ready to paste |
+| FAQ contribution PR or issue URL | <https://github.com/DataTalksClub/faq/issues/630>, opened on 21 December 2026 and in review. A new FAQ entry is an issue, opened from the proposal template of the FAQ repository: <https://github.com/DataTalksClub/faq/issues/new?template=faq-proposal.yml>. The question and the answer are written out in [faq-contribution.md](faq-contribution.md) |
 
-> **Check the FAQ link.** The link in the form,
+> **The FAQ contribution has been opened.** The link that was in the form,
 > <https://github.com/DataTalksClub/faq/issues/281>, is an issue opened by
 > another user in June 2026 about the number of results in a hybrid search
 > setup, in the `llm-zoomcamp` course, and it is closed. It is not a FAQ
@@ -315,7 +315,8 @@ and the only lever is how many origins it produces before the job ends.
 >
 > A new FAQ entry is an **issue** opened from the proposal template of the FAQ
 > repository, not a file added by hand: the bot behind the repository drafts
-> the entry and a maintainer reviews it. The question and the answer are
-> written out in [faq-contribution.md](faq-contribution.md), so opening the
-> issue is pasting two blocks of text. Open it before the deadline rather
-> than on it, because a proposal is reviewed by a person.
+> the entry and a maintainer reviews it. The question and the answer were
+> written out in [faq-contribution.md](faq-contribution.md), and the issue was
+> opened from them on 21 December 2026:
+> <https://github.com/DataTalksClub/faq/issues/630>. It is in review. If the
+> form of this module can still be edited, that is the URL that belongs in it.

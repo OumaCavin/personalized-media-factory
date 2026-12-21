@@ -308,12 +308,14 @@ moment one to three hours earlier than the account timezone.
 | Learning in public links | Up to seven. Drafts for three channels are in [learning-in-public.md](learning-in-public.md), and the last section lists the seven links worth posting as they happen |
 | Time spent on lectures | Your own number. The course asks for hours, not an estimate of theirs |
 | Time spent on homework | Your own number |
-| FAQ contribution PR or issue URL | A new FAQ entry is an issue, opened from the proposal template of the FAQ repository: <https://github.com/DataTalksClub/faq/issues/new?template=faq-proposal.yml>. The question and the answer are written out in [faq-contribution.md](faq-contribution.md), ready to paste |
+| FAQ contribution PR or issue URL | <https://github.com/DataTalksClub/faq/issues/630>, opened on 21 December 2026 and in review. A new FAQ entry is an issue, opened from the proposal template of the FAQ repository: <https://github.com/DataTalksClub/faq/issues/new?template=faq-proposal.yml>. The question and the answer are written out in [faq-contribution.md](faq-contribution.md) |
 
 Note on the FAQ link: issue 281 in that repository is a question about the
 number of results in a hybrid search setup, in the llm-zoomcamp course,
 opened by another user and closed. It is not a contribution to this course's
-FAQ, and linking it will read as though it is.
+FAQ, and linking it will read as though it is. The contribution of this
+project is a new issue, opened on 21 December 2026 and in review:
+<https://github.com/DataTalksClub/faq/issues/630>.
 
 A new FAQ entry is an **issue** opened from the proposal template of the FAQ
 repository, not a file added by hand: the bot behind the repository drafts the

@@ -6,6 +6,11 @@ is an issue opened by another user about a hybrid search setup in the
 `llm-zoomcamp` course. It is closed and it is not a contribution to this
 course's FAQ, so it should not be linked.
 
+**The issue has been opened:** <https://github.com/DataTalksClub/faq/issues/630>,
+"How do I cost a generative media run on a shared HPC cluster instead of
+Nebius?", opened on 21 December 2026 and in review. That is the URL that
+goes into the submission form, and the text below is what it carries.
+
 A new FAQ entry is an **issue**, not a hand written file. The FAQ repository
 asks for a proposal through a template, and the bot behind it drafts the
 entry and a maintainer reviews it:
@@ -89,7 +94,7 @@ cluster.
 
 | Field | Value |
 | --- | --- |
-| FAQ contribution PR or issue URL | The URL of the issue you opened, for example `https://github.com/DataTalksClub/faq/issues/<number>` |
+| FAQ contribution PR or issue URL | <https://github.com/DataTalksClub/faq/issues/630> |
 
-Open the issue before the deadline rather than on it: a proposal is reviewed
-by a maintainer, and the URL is worth having in hand.
+The issue is open and in review. A proposal is read by a maintainer, so
+the URL is worth having in hand before the deadline rather than on it.

@@ -187,13 +187,13 @@ reported apart from the run time, the same way Module 1 reports it.
 | Learning in public links | Up to seven. The drafts for three channels are in [learning-in-public.md](learning-in-public.md), and the Module 2 post is the sixth one |
 | Time spent on lectures | _your number_ |
 | Time spent on homework | _your number_ |
-| FAQ contribution PR or issue URL | a new FAQ entry is an issue, opened from the proposal template of the FAQ repository. The question and the answer are written out in [faq-contribution.md](faq-contribution.md) |
+| FAQ contribution PR or issue URL | <https://github.com/DataTalksClub/faq/issues/630>, opened on 21 December 2026 and in review. The question and the answer are written out in [faq-contribution.md](faq-contribution.md) |
 
-> **The FAQ link in the form still points at the wrong issue.** Issue 281 of
-> the FAQ repository is about a hybrid search setup in another course, and it
-> is closed. Open the proposal from
-> <https://github.com/DataTalksClub/faq/issues/new?template=faq-proposal.yml>
-> and paste that URL here instead.
+> **The FAQ contribution is open.** The issue that the form pointed at,
+> issue 281 of the FAQ repository, is about a hybrid search setup in another
+> course and it is closed. The contribution of this project is a new issue,
+> opened from the proposal template of the FAQ repository on 21 December 2026:
+> <https://github.com/DataTalksClub/faq/issues/630>. It is in review.
 
 ## What to run, and when
 

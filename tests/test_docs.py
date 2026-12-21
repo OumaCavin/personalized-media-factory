@@ -392,6 +392,27 @@ def test_the_prepared_faq_contribution_carries_the_measurements():
     assert "147.6 s and 171.5 s" in text
 
 
+def test_the_faq_contribution_is_opened_and_named():
+    """The FAQ field has to point at this project's own issue.
+
+    The link that was in the form, issue 281 of the FAQ repository, is a
+    question of another course and it is closed. The contribution of this
+    project is a new issue, opened on 21 December 2026, and every
+    document that carries the field has to carry that URL.
+    """
+    faq_url = "https://github.com/DataTalksClub/faq/issues/630"
+    for name in (
+        "faq-contribution.md",
+        "module-1-homework.md",
+        "module-2-homework.md",
+        "module-3-homework.md",
+        "module-1-walkthrough.md",
+    ):
+        text = (REPO_ROOT / "docs" / name).read_text(encoding="utf-8")
+        assert faq_url in text, name
+    assert "issue 630" in README.read_text(encoding="utf-8")
+
+
 def test_the_committed_answers_are_what_the_engine_generates():
     """The generated file has to be exactly what the engine produces.
 
