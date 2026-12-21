@@ -1018,6 +1018,73 @@ def test_the_walkthrough_writes_the_answers_of_the_form_as_well():
     assert "--form-answers" in text
     assert "homework-3-form-answers.generated.md" in text
 
+def test_the_plan_of_the_run_names_the_records_the_way_the_repository_does():
+    """A path that names a machine is a path that is wrong on another one.
+
+    The plan of the run was written on the cluster, and it named the
+    records file by the path it had there. The repository names its own
+    files by their path inside it, so the plan does the same and the
+    judge finds the records wherever the repository is checked out.
+    """
+    plan = json.loads((FACTORY_RUN / "plan.json").read_text(encoding="utf-8"))
+    records_path = plan["records_path"]
+    assert not records_path.startswith("/"), records_path
+    assert (REPO_ROOT / records_path).is_file(), records_path
+    source = plan["measurements"]["source"]
+    assert not source.startswith("/"), source
+    assert (REPO_ROOT / source).is_file(), source
+
+
+def test_the_committed_summary_is_byte_for_byte_what_the_engine_writes(tmp_path):
+    """The summary of the run of this project lives in the repository.
+
+    The command writes it into the run directory, and the run of this
+    project is inside the repository. A reader who runs the command has
+    to get no diff at all, because a diff there says nothing about the
+    run and stops a pull on a cluster.
+    """
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    run = tmp_path / "run"
+    shutil.copytree(FACTORY_RUN, run)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mediagen",
+            "factory",
+            "summary",
+            "--run-dir",
+            str(run),
+            "--answers",
+            str(tmp_path / "answers.md"),
+            "--form-answers",
+            str(tmp_path / "form-answers.md"),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
+    )
+    assert result.returncode == 0, result.stderr
+    assert (run / "summary.json").read_text(encoding="utf-8") == (
+        FACTORY_RUN / "summary.json"
+    ).read_text(encoding="utf-8")
+
+
+def test_the_judge_finds_the_records_of_a_plan_that_names_them_relatively():
+    """The plan names a path of the repository, and the command runs
+
+    from anywhere in it, so the path is resolved against the checkout
+    and not against the directory of the moment.
+    """
+    from mediagen.cli import _records_of_the_plan
+
+    assert Path(_records_of_the_plan("data/origins.csv")).is_file()
+
 def test_the_committed_summary_is_the_summary_of_the_committed_run():
     """The summary in the repository is the one the run's files produce."""
     from mediagen.factory.plan import Plan
