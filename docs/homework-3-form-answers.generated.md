@@ -2,22 +2,22 @@
 
 ## Homework 3: the four answers of the submission form
 
-Run: `factory-20261215-090753`
+Run: `factory-20261221-071720`
 
 These are the four questions the submission form asks, in the wording of the form and in its order. They are written from the summary of the run, by `mediagen factory summary --form-answers`, and every number is read out of the run's own files.
 
 **1. How many minutes elapsed from the first Job submission to the end of your run?**
 
-37.6 min, from the first job that started to the last that finished.
+41.5 min, from the first job that started to the last that finished.
 
 **2. What was the highest number of Spot Jobs running at the same time?**
 
-1 at peak, out of 5 jobs in the run.
+2 at peak, out of 5 jobs in the run.
 
 **3. What was the estimated cost of the illustration run, including recovery and reviews, in USD?**
 
-$0.3944 (2184.131 s of billable time at $0.65 per hour). No Job of this run was killed and none of it was made again, so no recovery is added to it. No review was paid for, because the judge has not looked at the assets of this run.
+$0.4168 (2308.162 s of billable time at $0.65 per hour). The recovery Job is part of that figure. No review was paid for, because the judge has not looked at the assets of this run.
 
 **4. How many previously saved pictures did the replacement Job draw again?**
 
-not measured: no Job of this run was killed, so there is no replacement Job to count. The number has to be zero, and the run that says so is the one that was interrupted.
+0 pictures were drawn again, out of 4 that were saved before the kill. The worker asks the disk before it draws, so a picture that is already there is not drawn again; the clip of a record that was interrupted is made again, and a clip is not a picture.

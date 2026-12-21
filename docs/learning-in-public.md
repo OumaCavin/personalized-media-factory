@@ -240,10 +240,10 @@ and the course's own template for it is in the homework instructions:
 @@@text
 Completed Module 3 of Production AI Agents for Generative Media!
 
-I generated personalized assets for <N> records over <J> jobs in parallel.
-One accepted asset cost $<X>. Preemptible saved $<Y> against on demand.
-I killed the run halfway and resumed it: <Z> finished items were regenerated.
-The setting that mattered most: <your 3.3 records per job setting>.
+I generated personalized assets for 10 records over 5 jobs, 2 of them working at the same time.
+One accepted asset cost $<X>. Preemptible saved $0.4488 against on demand.
+I killed the run halfway and resumed it: 0 finished items were regenerated, out of the 1 that was finished.
+The setting that mattered most: all records in a Job share one model load.
 
 My code: <LINK>
 
@@ -269,12 +269,12 @@ purpose. The GPU work is a Slurm job array on a national HPC cluster, one
 shard per element, so the "ten jobs in parallel" are five array elements
 each carrying its own records.
 
-  <N>          records
-  <J>          jobs, <P> of them working at the same time
-  $<C>         what the run cost
+  10           records
+  5            jobs, 2 of them working at the same time
+  $0.4168      what the run cost, the recovery included
   $<X>         what one accepted asset cost
-  $<Y>         what the preemptible rate saved against on demand
-  <Z>          items regenerated after the resume, out of <K> done before it
+  $0.4488      what the preemptible rate saved against on demand
+  0            items regenerated after the resume, out of 1 done before it
 
 Every job writes down what it finished after every record, and that log is
 the whole trick: a job that was killed is submitted again, asks the log
@@ -305,13 +305,13 @@ was killed half way and resumed without paying twice.
 
 Every job logs what it finished after every record. A killed job is
 submitted again, asks the log what is there, and makes nothing twice:
-<Z> items regenerated, out of <K> finished before the kill.
+0 items regenerated, out of 1 finished before the kill, and 0 of the 4 pictures that were saved before it drawn again.
 
 The jobs are a Slurm array on a national HPC cluster, one shard per
 element. Cost figures are what the same billable time would cost at the
 published rate of a comparable GPU.
 
-<$X> per accepted asset. <$Y> saved by the preemptible rate.
+<$X> per accepted asset. $0.4488 saved by the preemptible rate.
 
 https://github.com/OumaCavin/personalized-media-factory
 
@@ -323,10 +323,16 @@ https://github.com/OumaCavin/personalized-media-factory
 @@@text
 Module 3 done. A batch run over parallel jobs, killed half way and
 resumed: the progress log of each job is what makes the resume free, and
-<Z> items were regenerated out of <K> finished before the kill. One
-accepted asset cost $<X>. Code:
+0 items were regenerated out of 1 finished before the kill. The run took
+41.5 minutes and cost $0.4168. One accepted asset cost $<X>. Code:
 https://github.com/OumaCavin/personalized-media-factory
 @@@
+
+The numbers are filled in from the run of 21 December 2026, and they are the
+ones in @@docs/homework-3-answers.generated.md@@. The one that is still open
+is **$<X>**, the cost of an accepted asset: it needs the judge, and the judge
+needs a key with a balance behind it. The cost of the run is known without
+the judge, and it is the cost of the whole run over the assets it made.
 
 ### The links to collect for Module 3
 

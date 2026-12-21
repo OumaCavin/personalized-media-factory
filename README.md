@@ -191,9 +191,12 @@ records: the minimum acceptance rate is a limit of the run and not a
 report about it afterwards.
 
 On the cluster the jobs are a Slurm array: one element per shard, each
-element writing its own progress log. The run of 15 December 2026 is in the
-repository with its own files, and the ten illustrations it made are in
-[data/own_runs/factory_2026-12-15/assets/contact-sheet.png](data/own_runs/factory_2026-12-15/assets/contact-sheet.png).
+element writing its own progress log. The run of 21 December 2026 is in the
+repository with its own files, and it was interrupted: one shard was killed
+half way and submitted again with the same run id, and the replacement drew
+none of the pictures that were saved before the kill. The ten illustrations
+the run made are in
+[data/own_runs/factory_2026-12-21/assets/contact-sheet.png](data/own_runs/factory_2026-12-21/assets/contact-sheet.png).
 The answers are in [docs/module-3-homework.md](docs/module-3-homework.md),
 and the steps are in
 [docs/module-3-walkthrough.md](docs/module-3-walkthrough.md).

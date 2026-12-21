@@ -27,7 +27,7 @@ MODULE3_FORM_ANSWERS = REPO_ROOT / "docs" / "homework-3-form-answers.generated.m
 LLM_KEY = REPO_ROOT / "docs" / "llm-key.md"
 
 #: The run of the Module 3 factory, with its own files.
-FACTORY_RUN = REPO_ROOT / "data" / "own_runs" / "factory_2026-12-15"
+FACTORY_RUN = REPO_ROOT / "data" / "own_runs" / "factory_2026-12-21"
 
 PRICE_PER_HOUR = 4.50
 STARTUP_S = 157.7
@@ -889,7 +889,7 @@ def test_the_module3_walkthrough_holds_the_steps_that_are_left():
     assert "mediagen factory judge --run-dir" in text
     assert "mediagen factory summary --run-dir" in text
     assert "verdicts.jsonl" in text
-    assert "data/own_runs/factory_2026-12-15" in text
+    assert "data/own_runs/factory_2026-12-21" in text
 
 
 def test_the_committed_module3_answers_are_what_the_engine_generates(tmp_path):
@@ -1143,11 +1143,21 @@ def test_the_summary_is_dated_by_the_run_and_not_by_the_moment_it_was_written(
         assert result.returncode == 0, result.stderr
         written.append((run / "summary.json").read_text(encoding="utf-8"))
     assert written[0] == written[1]
-    assert json.loads(written[0])["generated_at"].startswith("2026-12-15")
+    assert json.loads(written[0])["generated_at"].startswith("2026-12-21")
 
 
 def test_the_committed_factory_asset_is_the_one_the_run_recorded():
-    """The asset in the repository is the file the run recorded."""
+    """The assets in the repository are the files the run made.
+
+    The metrics file of a shard carries the byte count and the sha256 of
+    every asset that shard wrote, and the committed clip matches them.
+
+    The replacement of the killed shard skipped the illustration and the
+    frame of that shard, and the metrics file it wrote lists only what it
+    made itself. The progress log of the shard names the pictures, and
+    their bytes are the ones the earlier run recorded: the seeds are fixed
+    and the models are pinned, so the same origin is the same file.
+    """
     import hashlib
 
     metrics = json.loads(
@@ -1156,11 +1166,42 @@ def test_the_committed_factory_asset_is_the_one_the_run_recorded():
     recorded = next(
         asset
         for asset in metrics["assets"]
-        if asset["id"] == "o01" and asset["file"].endswith("illustration.png")
+        if asset["id"] == "o01" and asset["file"].endswith("clip.mp4")
     )
-    data = (FACTORY_RUN / "assets" / "o01" / "illustration.png").read_bytes()
+    data = (FACTORY_RUN / "assets" / "o01" / "clip.mp4").read_bytes()
     assert len(data) == recorded["bytes"]
     assert hashlib.sha256(data).hexdigest() == recorded["sha256"]
+
+    log = [
+        json.loads(line)
+        for line in (FACTORY_RUN / "shard-0.events.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line.strip()
+    ]
+    named = {name for event in log for name in event["files"]}
+    assert "cards/o01/illustration.png" in named
+    assert "cards/o01/first_frame.png" in named
+
+    earlier = json.loads(
+        (
+            REPO_ROOT
+            / "data"
+            / "own_runs"
+            / "factory_2026-12-15"
+            / "shards"
+            / "shard-0"
+            / "metrics.json"
+        ).read_text(encoding="utf-8")
+    )
+    illustration = next(
+        asset
+        for asset in earlier["assets"]
+        if asset["id"] == "o01" and asset["file"].endswith("illustration.png")
+    )
+    picture = (FACTORY_RUN / "assets" / "o01" / "illustration.png").read_bytes()
+    assert len(picture) == illustration["bytes"]
+    assert hashlib.sha256(picture).hexdigest() == illustration["sha256"]
 
 
 def test_the_factory_contact_sheet_holds_the_ten_origins():

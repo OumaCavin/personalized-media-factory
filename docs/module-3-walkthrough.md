@@ -133,31 +133,40 @@ accepted asset.
 About half way through, kill one job of the array:
 
 ```bash
-# the elements of the array, with the shard each one is responsible for
+# the elements of the array, and the shard the working one is responsible for
 squeue -u $USER -o "%.12i %.9T %.9M"
-head -n 2 ~/scratch/mediafactory/logs/factory_<job id>.out
+scontrol show job <the running element> | tr ' ' '\n' | grep -E '^(JobId|ArrayJobId|ArrayTaskId)='
+
+# how far that shard is: the counter reads 1 when its first clip is done
+# and its second one is running
+cat "${RUN_DIR}"/shard-0.events.jsonl 2>/dev/null | grep -c '"stage": "clip"'
 
 # kill that one element
-scancel <job id>
+scancel <the job id of that element>
 ```
 
 This cluster gives every element of an array a job id of its own, so the
-five elements of the array 67847 were 67847, 67848, 67849, 67850 and
-67851, and `scancel 67849` kills the third of them and leaves the other
-four running. Where the elements are numbered as `<array id>_<task id>`
-instead, the form is `scancel 67847_2`, and a bare `67847` on its own
-would kill the whole array, which is the opposite of what the homework
-wants.
+array 69064 of the run of 21 December 2026 ran as 69064_0 to 69064_4, and
+its first element had the job id 69065. `scancel 69065` killed that
+element alone and left the other four running. The array id itself kills
+all five, which is the opposite of what the homework wants, and the
+`ArrayTaskId` of a job is the shard it is responsible for, which is the
+number the resubmission takes.
 
 The element that is killed stops in the middle of a record. What it had
 already finished is in its log, and the files of the assets it had already
 made are on disk.
 
-The illustrations of a shard are made in the first minute or two, and the
-clips take about three minutes each, so a kill four or five minutes into
-the run catches an element in the middle of a clip, with its illustrations
-already finished. That is the interesting case: the resume has to make the
-clip and not make the illustration again.
+**Where the kill lands decides what the resume has to do.** The pictures
+of a shard are all made in its first minute or two, and a clip takes about
+three minutes, so the interesting moment is a kill while the *second*
+clip of a shard is running: the first record is finished, the pictures of
+the second are saved, and the clip of the second is missing. The counter
+of clip lines in the shard's log reads 1 at that moment, and 0 while the
+first clip is still running.
+
+That is the case the question is about. The resume has to make the clip
+and not make a single picture again.
 
 The records that were finished before the kill carry attempt 1 in the
 log. The next run of that shard is attempt 2, and it skips them.
@@ -242,9 +251,9 @@ assets that are there, writes its verdicts next to them, and the summary
 then knows the pass rate and the cost of an accepted asset:
 
 ```bash
-RUN_DIR="/home/couma/scratch/mediafactory/factory/factory-20261215-090753"
+RUN_DIR="/home/couma/scratch/mediafactory/factory/factory-20261221-071720"
 python -m mediagen factory judge --run-dir "${RUN_DIR}"
-python -m mediagen factory summary --run-dir "${RUN_DIR}" --answers docs/homework-3-answers.generated.md
+python -m mediagen factory summary --run-dir "${RUN_DIR}" --answers docs/homework-3-answers.generated.md --form-answers docs/homework-3-form-answers.generated.md
 ```
 
 The judge finds the assets by itself: it looks in the run directory and in
@@ -286,17 +295,17 @@ are only needed if the run made assets the repository does not have yet:
 cp "${RUN_DIR}/verdicts.jsonl" "${RUN_DIR}/summary.json" /tmp/
 
 # into the checkout, over the run the repository keeps
-cp /tmp/verdicts.jsonl /tmp/summary.json data/own_runs/factory_2026-12-15/
+cp /tmp/verdicts.jsonl /tmp/summary.json data/own_runs/factory_2026-12-21/
 
 # regenerate the committed summary and the answers from the run's own files
-python -m mediagen factory summary --run-dir data/own_runs/factory_2026-12-15 --answers docs/homework-3-answers.generated.md
+python -m mediagen factory summary --run-dir data/own_runs/factory_2026-12-21 --answers docs/homework-3-answers.generated.md --form-answers docs/homework-3-form-answers.generated.md
 ```
 
 The assets are copied the same way, one file at a time, and the hashes in
 the metrics file of the shard say which file is which:
 
 ```bash
-cp "${RUN_DIR}/shard-0/cards/o01/illustration.png" data/own_runs/factory_2026-12-15/assets/o01/
+cp "${RUN_DIR}/shard-0/cards/o01/illustration.png" data/own_runs/factory_2026-12-21/assets/o01/
 ```
 
 A test holds the committed answers to what the engine writes, and another
@@ -305,7 +314,7 @@ files, so a number cannot be edited by hand without a test failing.
 
 **The summary writes into the run directory, and the run of this project
 is inside the repository.** The command above therefore changes a tracked
-file, `data/own_runs/factory_2026-12-15/summary.json`, and a `git pull`
+file, `data/own_runs/factory_2026-12-21/summary.json`, and a `git pull`
 after it stops with "Your local changes to the following files would be
 overwritten by merge". The local copy is the same run, summarised by the
 code of the day, and the committed one is the same file with the same
@@ -314,7 +323,7 @@ numbers: nothing is lost by throwing the local copy away.
 ```bash
 # the pull, after the summary has been run in the checkout
 cd ~/personalized-media-factory-workspace
-git checkout -- data/own_runs/factory_2026-12-15/summary.json
+git checkout -- data/own_runs/factory_2026-12-21/summary.json
 git pull origin main
 ```
 

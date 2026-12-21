@@ -29,46 +29,57 @@ the table of the answers is
 ## The run
 
 The machinery was built before the run, and the run was made on the KENET
-CHUI cluster on 15 December 2026: the ten origins of this project split
+CHUI cluster on 21 December 2026: the ten origins of this project split
 over five jobs, one per shard, every job writing down what it finished
-after every record. It is in the repository, with its own README, at
+after every stage. One shard was killed half way through and submitted
+again with the same run id, so the run has a resume in it. It is in the
+repository, with its own README, at
+[data/own_runs/factory_2026-12-21](../data/own_runs/factory_2026-12-21).
+The run of 15 December 2026, which was never interrupted, is beside it at
 [data/own_runs/factory_2026-12-15](../data/own_runs/factory_2026-12-15).
 
 | | The run |
 | --- | --- |
-| Records / jobs | 10 / 5, two records each |
+| Records / jobs | 10 / 5, two records each, and one replacement |
 | Completed / dead-lettered | 10 / 0 |
-| Jobs working at the same time at peak | 1 |
-| Wall clock | 37.6 min, from the first job that started to the last that finished |
-| Billable time | 2184.1 s, of which 303.1 s is startup and model loads |
-| Total cost | $0.3944 at $0.65 per hour, $0.819 on demand, $0.4247 saved |
-| p50 / p95 per image | 1.39 s / 3.80 s |
-| Interruptions | none, so the resume proof is empty |
-
-**The jobs did not run in parallel.** The plan puts five jobs in parallel
-and predicts a wall clock of 17.2 min, which is the wall clock of the
-slowest job. The cluster gave the elements of the array one at a time, so
-the run took 37.6 min, more than twice the prediction, and the peak of the
-run was one job working at a time. The reason is in the logs of the run:
-every element of the array landed first on the node `hpc-icolo-04`, whose
-driver reports no usable card, and each one submitted itself again without
-that node before it started to work. The run directory of the cluster holds
-those logs.
+| Jobs working at the same time at peak | 2 |
+| Wall clock | 41.5 min, from the first job that started to the last that finished |
+| Billable time | 2308.2 s, of which 383.1 s is startup and model loads |
+| Total cost | $0.4168 at $0.65 per hour, $0.8656 on demand, $0.4488 saved |
+| p50 / p95 per image | 1.41 s / 4.34 s |
+| The interruption | shard 0, killed with `scancel` and submitted again as attempt 2 |
+| Pictures saved before the kill / drawn again | 4 / **0** |
+| Records finished before the kill / made again | 1 / 0 |
 
 **The prediction was right about the work and wrong about the machine.**
-The billable time of the run, 2184 s, is what the prediction said it would
-be, and the run cost $0.3944 against the $0.9293 of the prediction. The
-difference is the part a job pays once per job: the prediction used the
-cold startup of the Module 1 run (423 s) and the clip model load of that
-run (171.5 s), and this run's jobs started in 0 to 3 s and loaded the clip
-model in 13.7 to 119.1 s.
+The plan puts five jobs in parallel and predicts a wall clock of 17.2 min,
+which is the wall clock of the slowest job. The run took 41.5 min, because
+the cluster gave the elements of the array one at a time and the queue
+between them, and the peak of the run was two jobs working at the same
+time: the replacement of the killed shard started while another element
+was still running. The billable time of the run, 2308 s, is close to what
+the prediction said it would be, and the run cost $0.4168 against the
+$0.9293 of the prediction. The difference is the part a job pays once per
+job: the prediction used the cold startup of the Module 1 run (423 s) and
+the clip model load of that run (171.5 s), and this run's jobs started in
+1 to 4 s and loaded the clip model in 15.4 to 129.3 s. A prediction made
+from one run's startup is a prediction about a cold filesystem cache, and
+the cluster decides when the cache is cold.
 
-**What the run does not have.** No interruption: every shard is attempt 1,
-so the resume proof is empty and the sixth question has nothing to report
-yet. And no verdicts: the judge has not looked at these assets, so the
-pass rate and the cost of an accepted asset are not measured.
+**The kill, and what the replacement did with it.** Shard 0 was killed
+with `scancel` while its second record was inside the clip model. Four
+pictures were saved before the kill, and one record was finished. The
+replacement came back as attempt 2, skipped both picture stages and the
+clip that was already there, and made the one clip that was missing, so it
+drew **no** picture that had been saved. That is the number the
+submission form asks for, and it is in the run's own files rather than in
+a test.
 
-Both are one command away, and the walkthrough has both: the judge of a
+**What the run does not have.** No verdicts: the judge has not looked at
+these assets, so the pass rate and the cost of an accepted asset are not
+measured.
+
+That is one command away, and the walkthrough has it: the judge of a
 finished run is `mediagen factory judge` without the watcher, and the
 summary that reads the verdicts afterwards is `mediagen factory summary`.
 Both write into the run directory, and the repository copy of the run and
@@ -77,9 +88,9 @@ of the answers are regenerated from the run's own files, so the numbers in
 run's and can be checked by anybody.
 
 The assets of the run are in the repository: the ten illustrations are in
-[the contact sheet of the run](../data/own_runs/factory_2026-12-15/assets/contact-sheet.png),
+[the contact sheet of the run](../data/own_runs/factory_2026-12-21/assets/contact-sheet.png),
 and one complete origin, with its illustration, its first frame and its
-clip, is in [assets/o01](../data/own_runs/factory_2026-12-15/assets/o01).
+clip, is in [assets/o01](../data/own_runs/factory_2026-12-21/assets/o01).
 
 ## How this project runs the homework
 
@@ -133,7 +144,7 @@ project holds all of those, and a few more:
 | `cost_per_accepted_asset_usd` | the bill over the assets the judge accepted |
 | `image_p50_s`, `image_p95_s`, `p50_s`, `p95_s` | the times per image and per record, by the nearest rank |
 | `judge_pass_rate` | the share of the judged assets that passed |
-| `resume` | the records done before the interruption and the records made again after it |
+| `resume` | the records done before the interruption, the records made again after it, and the same count in pictures: the pictures saved before the kill and the pictures drawn again |
 | `stop_reason`, `breaches` | why the run stopped, if it did |
 | `prediction` | what the plan said would happen, next to what happened |
 
@@ -159,20 +170,23 @@ this project, which are read out of
 | One first frame | 0.177 | the same run |
 | One clip | 186.781 | the same run |
 
-The plan of the run of 15 December 2026 wrote this down before the launch,
+The plan of the run of 21 December 2026 wrote this down before the launch,
 and it is what the run was measured against:
 
 | Quantity | Predicted | What the run did |
 | --- | --- | --- |
-| Wall clock of the run | 17.2 min | 37.6 min, because the jobs ran one at a time |
-| Billable time | 5147 s (1.4297 node hours) | 2184.1 s |
-| Total cost | $0.9293 | $0.3944 |
-| The same time on demand | $1.9301 | $0.8190 |
-| What the preemptible rate saved | $1.0008 | $0.4247 |
+| Wall clock of the run | 17.2 min | 41.5 min, because the jobs ran one at a time and the queue waited between them |
+| Billable time | 5147 s (1.4297 node hours) | 2308.2 s |
+| Total cost | $0.9293 | $0.4168 |
+| The same time on demand | $1.9301 | $0.8656 |
+| What the preemptible rate saved | $1.0008 | $0.4488 |
 
 The billable time came out lower than the prediction because the startup of
 a job is not a constant: the prediction used the cold startup of the Module
-1 run, and these jobs started in 0 to 3 s.
+1 run, and these jobs started in 1 to 4 s. The bill of the run also carries
+the price of the recovery, which the prediction does not have: the
+replacement paid its startup and the load of the clip model again, because
+a worker loads the model before it asks the disk what is already there.
 
 The formula is the course's: every job pays its own startup and model
 load, the assets inside a job run one after another, and there are no idle
@@ -220,6 +234,37 @@ run that was killed half way, resumes it, and asserts that nothing was
 made twice, and it also writes a run where a record was made twice, so
 the check is known to be able to fail.
 
+**And the run of 21 December 2026 is the proof, not a test.** Shard 0 was
+killed with `scancel` while its second record was inside the clip model.
+Four pictures were saved before the kill and one record was finished. The
+replacement came back as attempt 2 and its own log says what it did:
+
+```text
+events: ... (8 already there)
+illustration: already on disk, skipping
+first_frame: already on disk, skipping
+clip model loaded in 28.878 s
+clip o01 already done, skipping
+clip o06 190.854 s
+```
+
+It skipped both picture stages, skipped the clip that was already there,
+and made the one clip that was missing. So the summary counts:
+
+| | |
+| --- | ---: |
+| Pictures saved before the kill | 4 |
+| Pictures drawn again by the replacement | **0** |
+| Records finished before the kill | 1 |
+| Records made again after the resume | 0 |
+
+The two counts are different on purpose. A record that was interrupted in
+the middle of its clip is made again after the resume, and the picture
+under that clip is not: the worker asks the disk before it draws, so a
+picture that is already there is not drawn again, and the clip of an
+interrupted record is made again. The submission form asks about the
+pictures, and the answer is zero.
+
 ## The answers of the homework
 
 The answers are written by the run, and the file that carries them is
@@ -229,23 +274,23 @@ generated:
 python -m mediagen factory summary --run-dir "$RUN_DIR" --answers docs/homework-3-answers.generated.md
 ```
 
-The file is in the repository, and it was generated from the run of 15
+The file is in the repository, and it was generated from the run of 21
 December 2026: [homework-3-answers.generated.md](homework-3-answers.generated.md).
 A test regenerates it and holds the committed file to it, so a number in it
 cannot drift away from the run it came from.
 
 | # | Answer | Where it comes from |
 | --- | --- | --- |
-| 1 | **17.2 min predicted, 37.6 min actual** | the plan of the run against the span of the event logs |
-| 2 | **1** (fewer than 5) | the busiest moment of the log: the cluster gave the five elements of the array one at a time |
-| 3 | **$0.3944** | 2184.1 s of billable time at the preemptible rate of $0.65 per hour |
+| 1 | **17.2 min predicted, 41.5 min actual** | the plan of the run against the span of the event logs |
+| 2 | **2** (fewer than 5) | the busiest moment of the log: the replacement of the killed shard started while another element was still running |
+| 3 | **$0.4168** | 2308.2 s of billable time at the preemptible rate of $0.65 per hour, the recovery included |
 | 4 | not measured yet | the judge has not looked at these assets, so no asset is accepted and none is rejected |
-| 5 | **$0.4247** | the same billable time at $1.35 per hour on demand, against $0.65 preemptible |
-| 6 | 0, out of 0 done before the interruption | nothing was killed in this run, so there is nothing to report yet |
+| 5 | **$0.4488** | the same billable time at $1.35 per hour on demand, against $0.65 preemptible |
+| 6 | **0**, out of 1 done before the interruption | the attempt numbers in the event logs: one record was finished before the kill and nothing was made again |
 | 7 | **all records in a Job share one model load** | the cost of every shape of the run, below |
-| 8 | **1.39, 3.80** | the p50 and the p95 of the ten illustrations, by the nearest rank |
+| 8 | **1.41, 4.34** | the p50 and the p95 of the ten illustrations, by the nearest rank |
 | 9 | not judged yet | the judge has not looked at these assets |
-| 10 | **1.355 s in Homework 1, 1.39 s now** | the median of the Module 1 run against the median of this run |
+| 10 | **1.355 s in Homework 1, 1.41 s now** | the median of the Module 1 run against the median of this run |
 
 **Q7 is decided by the cost model, and the answer is a number.** The
 summary computes the cost of an accepted asset for every shape of the run,
@@ -265,11 +310,9 @@ longest one, and the parallelism is what keeps the run inside the timeout
 of the job. That is the choice the homework leaves open, and this project
 makes it with the numbers in the table above.
 
-The three answers that are still empty are the three that need something
-the run does not have yet: a verdict from the judge for Q4 and Q9, and an
-interruption for Q6. The judge is one command on the login node, and the
-interruption is one `scancel` and one more submission, and the walkthrough
-has both.
+The two answers that are still empty are the two that need something the
+run does not have yet: a verdict from the judge for Q4 and Q9. The judge
+is one command on the login node, and the walkthrough has it.
 
 The file is regenerated, not edited. After the judge has run:
 
@@ -300,20 +343,20 @@ in it cannot drift away from the run it came from.
 
 | Form | Question | Answer | Where it comes from |
 | --- | --- | --- | --- |
-| 1 | How many minutes elapsed from the first Job submission to the end of your run? | **37.6** | the span of the event logs, from the first job that started to the last that finished |
-| 2 | What was the highest number of Spot Jobs running at the same time? | **1** | the busiest moment of the log: the cluster gave the five elements of the array one at a time |
-| 3 | What was the estimated cost of the illustration run, including recovery and reviews, in USD? | **$0.3944** | 2184.1 s of billable time at $0.65 per hour. No Job of this run was killed and none of it was made again, so no recovery is added to it, and no review was paid for |
-| 4 | How many previously saved pictures did the replacement Job draw again? | **not answered yet** | nothing was killed in this run, so there is no replacement Job to count |
+| 1 | How many minutes elapsed from the first Job submission to the end of your run? | **41.5** | the span of the event logs, from the first job that started to the last that finished |
+| 2 | What was the highest number of Spot Jobs running at the same time? | **2** | the busiest moment of the log: the replacement of the killed shard started while another element was still running |
+| 3 | What was the estimated cost of the illustration run, including recovery and reviews, in USD? | **$0.4168** | 2308.2 s of billable time at $0.65 per hour. The recovery Job is part of that figure: it paid its startup and the load of the clip model again, because a worker loads the model before it asks the disk what is already there. No review was paid for, because the judge has not looked at the assets |
+| 4 | How many previously saved pictures did the replacement Job draw again? | **0** | the attempt numbers in the event logs: four pictures were saved before the kill and the replacement drew none of them again |
 
-**The fourth answer is the one thing this homework still does not have.**
-It is the count of the pictures the replacement Job drew **again**, and it
-has to be zero: the replacement makes the pictures that are missing and
-skips the ones that are already on disk. The worker asks the disk before
-it draws anything, so a picture that is already there is not drawn again,
-and the summary counts the pictures that were drawn again and the ones
-that were saved before the kill.
+**The fourth answer is the count of the pictures the replacement Job drew
+**again**, and it has to be zero: the replacement makes the pictures that
+are missing and skips the ones that are already on disk. The worker asks
+the disk before it draws anything, so a picture that is already there is
+not drawn again, and the summary counts the pictures that were drawn again
+and the ones that were saved before the kill. This run answers it with
+**zero**, out of the four pictures that were saved before the kill.
 
-What is missing is a run that was interrupted. The steps are in the
+**How the kill was made, and how to make it again.** The steps are in the
 walkthrough, and they are four commands:
 
 ```bash
@@ -322,13 +365,15 @@ RUN_ID=factory-$(date -u '+%Y%m%d-%H%M%S'); RUN_DIR="${MEDIAGEN_SCRATCH_ROOT:-/s
 python -m mediagen factory plan --run-id "${RUN_ID}" --run-dir "${RUN_DIR}" --shards 5 --video-count 10
 sbatch --export=ALL,RUN_ID="${RUN_ID}" --array=0-4 scripts/run_factory_chui.sh
 
-# 2. four or five minutes in, kill that one element
+# 2. kill that one element, when its first clip is done and its second
+#    one is running: the counter reads 1 then
 squeue -u $USER -o "%.12i %.9T %.9M"
-tail -n 5 "${RUN_DIR}/shard-2.events.jsonl"
+scontrol show job <the running element> | tr ' ' '\n' | grep -E '^(JobId|ArrayJobId|ArrayTaskId)='
+cat "${RUN_DIR}"/shard-0.events.jsonl 2>/dev/null | grep -c '"stage": "clip"'
 scancel <the job id of that element>
 
-# 3. submit the array again with the same run id
-sbatch --export=ALL,RUN_ID="${RUN_ID}" --array=0-4 scripts/run_factory_chui.sh
+# 3. submit that one element again, with the same run id
+sbatch --export=ALL,RUN_ID="${RUN_ID}" --array=N-N scripts/run_factory_chui.sh
 
 # 4. the summary reads the attempt numbers and writes the answer
 python -m mediagen factory summary --run-dir "${RUN_DIR}" --answers docs/homework-3-answers.generated.md --form-answers docs/homework-3-form-answers.generated.md
@@ -342,11 +387,18 @@ record finished and the pictures of the second one saved on disk, which is
 the case the question is about: the replacement makes the clip that is
 missing and draws no picture again.
 
-The `scancel` takes the job id of **one element** of the array, and this
-cluster gives every element its own id: the five elements of the array
-67847 were 67847 to 67851, and `scancel 67849` kills the third of them
-and leaves the other four running. A bare array id would kill all five,
-which is the opposite of what the homework wants.
+**Only the killed element goes back into the queue.** The replacement is
+one element of the array with the same run id, not the whole array: four
+finished shards back in the queue would pay their startup and their model
+loads again, and that would land in the bill of the run and in the answer
+to the question about the peak. The `scancel` takes the job id of **one
+element**, and this cluster gives every element its own id: the array of
+21 December 2026 was 69064, its first element ran as job 69065, and
+`scancel 69065` killed that element alone and left the other four
+running. The array id itself kills all five, which is the opposite of what
+the homework wants, and `scontrol show job` says which id is which: the
+`ArrayTaskId` of a job is the shard it is responsible for, and the shard
+is the number the resubmission takes.
 
 ## Learning in public
 

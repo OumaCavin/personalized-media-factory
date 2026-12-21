@@ -2,21 +2,21 @@
 
 ## Homework 3: Factory Scale Challenge
 
-Run: `factory-20261215-090753`
+Run: `factory-20261221-071720`
 
 These answers are written from the summary of the run, by `mediagen factory summary`. Every number is read out of the run's own files.
 
 **1. What wall time did you predict for the run, and what did you get?**
 
-17.2 min predicted, 37.6 min actual (the slowest job alone was 9.4 min, and the error is 20.4 min).
+17.2 min predicted, 41.5 min actual (the slowest job alone was 10.6 min, and the error is 24.3 min).
 
 **2. How many Jobs ran in parallel at peak?**
 
-1 at peak, out of 5 jobs in the run.
+2 at peak, out of 5 jobs in the run.
 
 **3. What was the total cost of the run, in USD?**
 
-$0.3944 (2184.131 s of billable time).
+$0.4168 (2308.162 s of billable time).
 
 **4. What was your cost per accepted asset, in USD?**
 
@@ -24,11 +24,11 @@ not measured: no asset of the run was judged
 
 **5. How much did spot save compared with on-demand for the same billable time?**
 
-$0.4247 (spot $0.65/h against on demand $1.35/h).
+$0.4488 (spot $0.65/h against on demand $1.35/h).
 
 **6. How many items that were done before the kill were regenerated after the resume?**
 
-0 items were regenerated, out of 0 that were done before the interruption.
+0 items were regenerated, out of 1 that were done before the interruption.
 
 **7. Which 3.3 setting gave you the lowest cost per accepted asset?**
 
@@ -36,7 +36,7 @@ $0.4247 (spot $0.65/h against on demand $1.35/h).
 
 **8. What were your p50 and p95 generation times per image, in seconds?**
 
-1.39, 3.8.
+1.41, 4.34.
 
 **9. What was the judge pass rate on your run, in percent?**
 
@@ -44,4 +44,4 @@ not judged
 
 **10. If you used the same models in Homework 1: what was your median generation time then, and what is it now, in seconds?**
 
-1.355 s in Homework 1, 1.39 s now (the illustration stage).
+1.355 s in Homework 1, 1.41 s now (the illustration stage).
