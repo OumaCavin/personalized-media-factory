@@ -128,7 +128,7 @@
     }
   ],
   "baseline": {
-    "source": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/personalized-media-factory/data/own_runs/chui_l40s_2026-12-02.json",
+    "source": "data/own_runs/chui_l40s_2026-12-02.json",
     "illustration_median_s": 1.355,
     "clip_median_s": 186.781,
     "illustration_now_s": 1.3884755950421095,

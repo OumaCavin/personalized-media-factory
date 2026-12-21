@@ -750,6 +750,20 @@ def cmd_verify(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------
 # agent
 # --------------------------------------------------------------------------
+def _records_of_the_plan(records_path: str) -> str:
+    """Where the records of a run are, if the plan of the run names them.
+
+    A plan names the records file the way the repository writes it, and
+    the checkout of the repository is not always the directory the
+    command runs in.
+    """
+    path = Path(records_path)
+    if path.is_file():
+        return str(path)
+    inside = REPO_ROOT / path
+    return str(inside) if inside.is_file() else records_path
+
+
 def _llm_failure(exc: BaseException) -> str:
     """The message for a failed call to the language model.
 
@@ -1068,7 +1082,7 @@ def cmd_factory_judge(args: argparse.Namespace) -> int:
     if not records_path:
         plan_path = Path(args.plan) if args.plan else run_dir / "plan.json"
         if plan_path.is_file():
-            records_path = Plan.load(plan_path).records_path
+            records_path = _records_of_the_plan(Plan.load(plan_path).records_path)
     if not records_path:
         raise SystemExit("the records file is needed; give --records")
 

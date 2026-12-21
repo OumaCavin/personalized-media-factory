@@ -1,6 +1,6 @@
 {
   "run_id": "factory-20261215-090753",
-  "records_path": "/home/couma/personalized-media-factory-workspace/data/origins.csv",
+  "records_path": "data/origins.csv",
   "record_ids": [
     "o01",
     "o02",
@@ -76,7 +76,7 @@
     "illustration_median_s": 1.355,
     "first_frame_median_s": 0.177,
     "clip_median_s": 186.781,
-    "source": "/home/couma/personalized-media-factory-workspace/data/own_runs/chui_l40s_2026-12-02.json"
+    "source": "data/own_runs/chui_l40s_2026-12-02.json"
   },
   "created_at": "2026-12-15T09:07:54.614695+00:00",
   "startup_s": 423.0,

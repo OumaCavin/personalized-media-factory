@@ -21,7 +21,7 @@ from typing import Any
 
 from mediagen.factory.events import PICTURE_STAGES, STAGES, EventLog
 from mediagen.factory.limits import Limits
-from mediagen.factory.plan import Plan
+from mediagen.factory.plan import Plan, repository_path
 from mediagen.factory.quality import read_verdicts
 
 
@@ -308,7 +308,7 @@ def _baseline_medians(path: str | Path) -> dict[str, Any]:
 
     measurements = measurements_from_metrics(path)
     return {
-        "source": str(path),
+        "source": repository_path(path),
         "illustration_median_s": measurements.illustration_median_s,
         "clip_median_s": measurements.clip_median_s,
     }

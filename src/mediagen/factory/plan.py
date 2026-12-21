@@ -75,6 +75,21 @@ class Measurements:
         return asdict(self)
 
 
+def repository_path(path: str | Path) -> str:
+    """The path of a file, as the repository writes it.
+
+    An absolute path names the machine that wrote the file, and the
+    plan and the summary of a run are committed to a repository that is
+    read on other machines. A file of the repository is therefore named
+    by its path inside the repository, and a file of anywhere else by
+    the path it was given with.
+    """
+    repository = Path(__file__).resolve().parents[3]
+    try:
+        return str(Path(path).resolve().relative_to(repository))
+    except ValueError:
+        return str(path)
+
 def measurements_from_metrics(path: str | Path) -> Measurements:
     """Read the measurements of a run out of its metrics file.
 
@@ -113,7 +128,7 @@ def measurements_from_metrics(path: str | Path) -> Measurements:
         illustration_median_s=median("illustration"),
         first_frame_median_s=median("first_frame"),
         clip_median_s=median("clip"),
-        source=str(path),
+        source=repository_path(path),
     )
 
 
@@ -258,7 +273,7 @@ def build_plan(
     """
     plan = Plan(
         run_id=run_id,
-        records_path=str(records_path),
+        records_path=repository_path(records_path),
         record_ids=list(record_ids),
         price_per_hour=price_per_hour,
         on_demand_price_per_hour=on_demand_price_per_hour,
