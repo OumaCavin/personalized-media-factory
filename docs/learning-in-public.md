@@ -334,6 +334,51 @@ is **$<X>**, the cost of an accepted asset: it needs the judge, and the judge
 needs a key with a balance behind it. The cost of the run is known without
 the judge, and it is the cost of the whole run over the assets it made.
 
+### The post without the open number
+
+The drafts above carry `<$X>`, the cost of an accepted asset, and that
+number needs the judge. The judge needs a key with a balance behind it,
+and the balance was empty when these were written. A post that says so
+is better than a post that waits, and this one can go out today:
+
+@@@text
+Module 3 of Production AI Agents for Generative Media: a batch run that
+was killed half way and resumed without paying twice.
+
+Ten coffee origins in, ten cards out: a painterly illustration of where
+the cherry grew, animated into a five second silent loop. The jobs are
+a Slurm array on a national HPC cluster, one shard per element, one
+NVIDIA L40S per job.
+
+  41.5 min      from the first job that started to the last that finished
+  2            jobs working at the same time, at the busiest moment
+  $0.4168      what the run cost, the recovery included
+  $0.4488      what the preemptible rate saved against on demand
+  0            pictures drawn again out of the 4 saved before the kill
+
+Every job writes down what it finished after every record, and that log
+is the whole trick: a job that was killed is submitted again, asks the
+log what is already there, and makes nothing twice. The replacement
+skipped both picture stages and the clip that was already on disk, and
+made the one clip that was missing.
+
+The assets are written under a name of their own and renamed into place,
+so a job that dies in the middle of a write never leaves a half file
+that the resume mistakes for a finished one.
+
+The cost of one accepted asset is the number I do not have yet: it
+needs the judge, and the judge needs a key with a balance behind it. The
+cost of the run is known without the judge, and I would rather publish
+the number I measured than the one I hoped for.
+
+My code: https://github.com/OumaCavin/personalized-media-factory
+
+@DataTalksClub @Nebius
+@@@
+
+**The four answers of the form were all marked correct**, and they are
+the numbers above: 41.5 minutes, 2 at peak, $0.4168 and 0 of 4.
+
 ### The links to collect for Module 3
 
 1. The generated answers, @@docs/homework-3-answers.generated.md@@.

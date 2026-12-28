@@ -899,6 +899,43 @@ def test_the_capstone_brief_carries_the_slo_and_the_decision():
     assert "No-go" in text
     assert "Judge agreement with human labels" in text
 
+def test_the_capstone_submission_carries_the_fields_and_the_criteria():
+    """The form is filled from this document, so it has to hold the values.
+
+    The eleven criteria are what the capstone is scored on, and the
+    fields are what the form asks for. A criterion that is missing from
+    the document is a criterion nobody has answered.
+    """
+    text = (REPO_ROOT / "docs" / "capstone-submission.md").read_text(encoding="utf-8")
+    for field in (
+        "GitHub link to the project",
+        "Commit ID",
+        "Learning in public links",
+        "Time spent on project (hours)",
+        "Project description",
+        "FAQ contribution PR or issue URL",
+        "Certificate name",
+    ):
+        assert field in text, field
+    for criterion in (
+        "Problem description",
+        "System",
+        "Agent",
+        "Image generation",
+        "Audio generation",
+        "Video generation",
+        "Cost",
+        "Reliability",
+        "Observability",
+        "Reproducibility",
+        "Sharing your project",
+    ):
+        assert criterion in text, criterion
+    assert "https://github.com/DataTalksClub/faq/issues/630" in text
+    # The issue that is in the form is a question of another course.
+    assert "issues/281" not in text
+    assert "Cavin Otieno Ouma" in text
+
 def test_the_key_document_holds_the_steps_of_an_empty_balance():
     """A balance that ran out has to be fixable from the document.
 

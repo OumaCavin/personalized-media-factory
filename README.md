@@ -254,7 +254,7 @@ scripts/                build the image, run the Job, re-derive the numbers
                         the resume
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  312 tests, including cross checks against published results
+tests/                  313 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
@@ -266,6 +266,7 @@ docs/
   module-4-observability.md the Module 4 lessons applied to this project
   readiness.md              the five rows of the readiness review, with the decision
   capstone-brief.md         the one page the capstone reviewers read
+  capstone-submission.md    the fields of the capstone form, and what is missing
 
   homework-3-answers.generated.md      the ten answers, generated from the run
   homework-3-form-answers.generated.md the four answers of the submission form
