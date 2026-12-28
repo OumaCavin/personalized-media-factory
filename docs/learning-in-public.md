@@ -18,7 +18,9 @@ figures use Nebius's published rate for the same card, because a shared
 cluster has no price list of its own.
 ```
 
-## LinkedIn
+## Module 1: the card
+
+### LinkedIn
 
 ```text
 Completed Module 1 of Production AI Agents for Generative Media.
@@ -66,7 +68,7 @@ https://github.com/OumaCavin/personalized-media-factory
 @DataTalksClub @Nebius
 ```
 
-## X
+### X
 
 ```text
 Module 1 of Production AI Agents for Generative Media is done.
@@ -86,7 +88,7 @@ https://github.com/OumaCavin/personalized-media-factory
 @DataTalksClub @Nebius
 ```
 
-## Short form, for a comment or a Slack message
+### Short form, for a comment or a Slack message
 
 ```text
 Module 1 done. Built "Living Origin Cards": an illustration plus a 5 second
@@ -97,7 +99,7 @@ cards per run. Cost model and code:
 https://github.com/OumaCavin/personalized-media-factory
 ```
 
-## Details you may want to pull out, one per post
+### Details you may want to pull out, one per post
 
 - **The load time is the answer.** 147.566 s and 171.537 s to load the clip
   model into GPU memory on an L40S, in two runs four days apart. The course
@@ -130,7 +132,7 @@ https://github.com/OumaCavin/personalized-media-factory
 The Module 2 post is about the agent, and the course's own template for it
 is in the homework instructions:
 
-@@@text
+```text
 Completed Module 2 of Production AI Agents for Generative Media!
 
 I gave an agent its own GPU: it starts a serverless Endpoint, generates an image and stops it,
@@ -142,7 +144,7 @@ On my own idea, the judge <caught / missed>: <one thing>.
 My code: <LINK>
 
 @DataTalksClub @Nebius
-@@@
+```
 
 This project runs the GPU on a national HPC cluster instead of on Nebius, so
 the endpoint is a Slurm job that holds an L40S open until the agent stops it,
@@ -151,12 +153,13 @@ ends by itself. The post says so, because the cost of an image then depends
 on the price of a comparable GPU in AI Cloud rather than on a rate card, and
 saying which is which is more interesting than claiming otherwise.
 
-The numbers to fill in are in @@docs/homework-2-answers.generated.md@@, and
+The numbers to fill in are in
+[docs/homework-2-answers.generated.md](homework-2-answers.generated.md), and
 they come from a run rather than from a prose.
 
 ### LinkedIn
 
-@@@text
+```text
 Completed Module 2 of Production AI Agents for Generative Media!
 
 I gave an agent its own GPU. The agent starts it, asks it for images and
@@ -189,11 +192,11 @@ On my own idea, the judge <caught / missed>: <one thing>.
 My code: https://github.com/OumaCavin/personalized-media-factory
 
 @DataTalksClub @Nebius
-@@@
+```
 
 ### X
 
-@@@text
+```text
 Module 2 of Production AI Agents for Generative Media is done.
 
 I gave an agent a GPU and let it decide when to have one: it starts it,
@@ -211,22 +214,23 @@ keyframe that did not get a PASS.
 https://github.com/OumaCavin/personalized-media-factory
 
 @DataTalksClub @Nebius
-@@@
+```
 
-### Short form
+### Short form, for a comment or a Slack message
 
-@@@text
+```text
 Module 2 done. Gave an agent its own GPU: it starts it, asks it for images
 and stops it. On a national HPC cluster the GPU is a Slurm job, so the
 endpoint is a job that holds the card open and the Job makes four keyframe
 options in one GPU start. A separate pinned judge model checks every
 keyframe against the brief, and no video starts without a PASS. Code:
 https://github.com/OumaCavin/personalized-media-factory
-@@@
+```
 
-### The links to collect for Module 2
+### The links to collect
 
-1. The generated answers, @@docs/homework-2-answers.generated.md@@.
+1. The generated answers,
+   [docs/homework-2-answers.generated.md](homework-2-answers.generated.md).
 2. The gallery of the keyframe options with the verdict of the judge on
    each one.
 3. The post about what the judge caught, or missed, on your own idea.
@@ -237,7 +241,7 @@ https://github.com/OumaCavin/personalized-media-factory
 The Module 3 post is about a batch run that was interrupted and resumed,
 and the course's own template for it is in the homework instructions:
 
-@@@text
+```text
 Completed Module 3 of Production AI Agents for Generative Media!
 
 I generated personalized assets for 10 records over 5 jobs, 2 of them working at the same time.
@@ -248,7 +252,7 @@ The setting that mattered most: all records in a Job share one model load.
 My code: <LINK>
 
 @DataTalksClub @Nebius
-@@@
+```
 
 This project runs the jobs on a national HPC cluster instead of on Nebius,
 so the ten preemptible Jobs are a Slurm job array with one shard per
@@ -256,12 +260,13 @@ element. The cost figures are what the same billable time would cost at
 the published rate of a comparable GPU, which is an estimate and not an
 invoice, and the post says so.
 
-The numbers to fill in are in @@docs/homework-3-answers.generated.md@@, and
+The numbers to fill in are in
+[docs/homework-3-answers.generated.md](homework-3-answers.generated.md), and
 they come from the run rather than from a prose.
 
 ### LinkedIn
 
-@@@text
+```text
 Completed Module 3 of Production AI Agents for Generative Media!
 
 I made a batch of personalized assets and then killed it half way, on
@@ -295,11 +300,11 @@ rate is a limit of the run, not a report about it afterwards.
 My code: https://github.com/OumaCavin/personalized-media-factory
 
 @DataTalksClub @Nebius
-@@@
+```
 
 ### X
 
-@@@text
+```text
 Module 3 of Production AI Agents for Generative Media: a batch run that
 was killed half way and resumed without paying twice.
 
@@ -316,23 +321,24 @@ published rate of a comparable GPU.
 https://github.com/OumaCavin/personalized-media-factory
 
 @DataTalksClub @Nebius
-@@@
+```
 
-### Short form
+### Short form, for a comment or a Slack message
 
-@@@text
+```text
 Module 3 done. A batch run over parallel jobs, killed half way and
 resumed: the progress log of each job is what makes the resume free, and
 0 items were regenerated out of 1 finished before the kill. The run took
 41.5 minutes and cost $0.4168. One accepted asset cost $<X>. Code:
 https://github.com/OumaCavin/personalized-media-factory
-@@@
+```
 
 The numbers are filled in from the run of 21 December 2026, and they are the
-ones in @@docs/homework-3-answers.generated.md@@. The one that is still open
-is **$<X>**, the cost of an accepted asset: it needs the judge, and the judge
-needs a key with a balance behind it. The cost of the run is known without
-the judge, and it is the cost of the whole run over the assets it made.
+ones in [docs/homework-3-answers.generated.md](homework-3-answers.generated.md).
+The one that is still open is **$<X>**, the cost of an accepted asset: it needs
+the judge, and the judge needs a key with a balance behind it. The cost of
+the run is known without the judge, and it is the cost of the whole run over
+the assets it made.
 
 ### The post without the open number
 
@@ -341,7 +347,7 @@ number needs the judge. The judge needs a key with a balance behind it,
 and the balance was empty when these were written. A post that says so
 is better than a post that waits, and this one can go out today:
 
-@@@text
+```text
 Module 3 of Production AI Agents for Generative Media: a batch run that
 was killed half way and resumed without paying twice.
 
@@ -374,14 +380,15 @@ the number I measured than the one I hoped for.
 My code: https://github.com/OumaCavin/personalized-media-factory
 
 @DataTalksClub @Nebius
-@@@
+```
 
 **The four answers of the form were all marked correct**, and they are
 the numbers above: 41.5 minutes, 2 at peak, $0.4168 and 0 of 4.
 
-### The links to collect for Module 3
+### The links to collect
 
-1. The generated answers, @@docs/homework-3-answers.generated.md@@.
+1. The generated answers,
+   [docs/homework-3-answers.generated.md](homework-3-answers.generated.md).
 2. The contact sheet of the records of the run, with the verdict of the
    judge on each one.
 3. The post about the kill and the resume, with the number of items that

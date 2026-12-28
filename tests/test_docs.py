@@ -940,6 +940,40 @@ def test_the_research_document_states_the_question_and_the_hypothesis():
         assert heading in text, heading
     assert "Track:** Research" in text
 
+def test_the_learning_in_public_posts_are_blocks_and_the_modules_are_parallel():
+    """The post drafts have to render as blocks, and the three modules alike.
+
+    The Module 2 and Module 3 drafts once used a marker of their own
+    instead of a code fence, so the post text ran into the prose around
+    it, and the three modules did not have the same shape. A document
+    that is going to be pasted into a social network is read as much as
+    it is written, so it has to render.
+    """
+    text = (REPO_ROOT / "docs" / "learning-in-public.md").read_text(encoding="utf-8")
+    assert "@@" not in text
+    lines = text.splitlines()
+    fences = [line for line in lines if line.startswith("```")]
+    assert len(fences) % 2 == 0
+    # Every block opens with a language and closes with nothing.
+    for index, fence in enumerate(fences):
+        if index % 2 == 0:
+            assert fence.startswith("```text"), fence
+        else:
+            assert fence == "```", fence
+    # The three modules have the same subsections, in the same order.
+    for module in (
+        "Module 1: the card",
+        "Module 2: the agent",
+        "Module 3: the factory",
+    ):
+        assert f"## {module}" in text, module
+    for section in (
+        "### LinkedIn",
+        "### X",
+        "### Short form, for a comment or a Slack message",
+    ):
+        assert text.count(section) == 3, section
+
 def test_the_capstone_submission_carries_the_fields_and_the_criteria():
     """The form is filled from this document, so it has to hold the values.
 
