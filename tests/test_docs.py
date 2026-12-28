@@ -899,6 +899,47 @@ def test_the_capstone_brief_carries_the_slo_and_the_decision():
     assert "No-go" in text
     assert "Judge agreement with human labels" in text
 
+def test_the_research_document_quotes_the_numbers_of_the_two_runs():
+    """The research document has to carry the measurements of the runs.
+
+    The whole of the research claim is the comparison of two runs, and a
+    number in prose drifts. The cost engine computes the figures from the
+    metrics files, so the figures in the document are held to it.
+    """
+    from mediagen import costs
+
+    text = (REPO_ROOT / "docs" / "research-project.md").read_text(encoding="utf-8")
+    runs = (
+        (REPO_ROOT / "data" / "own_runs" / "chui_l40s_2026-11-29.json", 105.0, 147.566),
+        (REPO_ROOT / "data" / "own_runs" / "chui_l40s_2026-12-02.json", 423.0, 171.537),
+    )
+    for path, startup, load in runs:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        steps = document["steps"]
+        marginal = costs.marginal_cost_usd(
+            1.35, steps["clip"]["median_s"]
+        )
+        fixed = costs.fixed_cost_usd(1.35, startup, load)
+        assert f"${marginal:.6f}" in text, path.name
+        assert f"${fixed:.6f}" in text, path.name
+    # The breakeven moves with the fixed part, and that is the finding.
+    assert "breakeven" in text
+    assert "0.26%" in text
+
+
+def test_the_research_document_states_the_question_and_the_hypothesis():
+    """A research project without a question is not a research project."""
+    text = (REPO_ROOT / "docs" / "research-project.md").read_text(encoding="utf-8")
+    for heading in (
+        "The question and the hypothesis",
+        "The baseline and the comparison",
+        "The experiment, and the sample",
+        "The measurements",
+        "The conclusions, and what they do not say",
+    ):
+        assert heading in text, heading
+    assert "Track:** Research" in text
+
 def test_the_capstone_submission_carries_the_fields_and_the_criteria():
     """The form is filled from this document, so it has to hold the values.
 

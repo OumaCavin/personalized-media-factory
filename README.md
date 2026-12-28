@@ -10,6 +10,25 @@ This is the Module 1 deliverable for **Production AI Agents for Generative
 Media** (DataTalks.Club and Nebius). It is built to grow: Module 2 adds an
 agent loop, Module 3 adds batch scale, Module 4 adds evaluation and tracing.
 
+**Track: Research.** The capstone is submitted on the research track:
+**what decides the cost of a batch on a shared cluster**. Two runs of the
+same pipeline, on the same records, with the same seeds, four days apart:
+the ten clips came out byte for byte identical, the cost of an asset moved
+by 0.26%, and the fixed part of the bill moved by a factor of 2.35. The
+question, the hypothesis, the measurements and the limits are in
+[docs/research-project.md](docs/research-project.md).
+
+**For a reviewer.** The run instructions are in the walkthroughs,
+[module 1](docs/module-1-walkthrough.md),
+[module 2](docs/module-2-walkthrough.md),
+[module 3](docs/module-3-walkthrough.md) and
+[module 4](docs/module-4-observability.md). The evidence is in the
+repository: the run folders under [data/own_runs](data/own_runs) with
+their own event logs, metrics and assets, the
+[readiness review](docs/readiness.md), the
+[capstone brief](docs/capstone-brief.md) and the
+[submission document](docs/capstone-submission.md).
+
 Picking this up for the first time? Start with the
 [Module 1 walkthrough](docs/module-1-walkthrough.md). It turns the course's
 Module 1 README, its Setup section and the capstone proposal template into the
@@ -254,7 +273,7 @@ scripts/                build the image, run the Job, re-derive the numbers
                         the resume
   fetch_weights.py      the model weights, fetched where there is internet
   analyze.sh            re-derive every number in docs/ from the data files
-tests/                  313 tests, including cross checks against published results
+tests/                  315 tests, including cross checks against published results
 docs/
   module-1-walkthrough.md   the course instructions as concrete steps
   module-1-homework.md      the answers, with provenance, and the mapping
@@ -267,6 +286,7 @@ docs/
   readiness.md              the five rows of the readiness review, with the decision
   capstone-brief.md         the one page the capstone reviewers read
   capstone-submission.md    the fields of the capstone form, and what is missing
+  research-project.md      the research track: the question, the two runs and the measurements
 
   homework-3-answers.generated.md      the ten answers, generated from the run
   homework-3-form-answers.generated.md the four answers of the submission form

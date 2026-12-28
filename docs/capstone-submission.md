@@ -14,6 +14,32 @@ The capstone is the same project, scored against eleven criteria of two
 points each. This document is what the form is filled from, and it says
 what is answered, what is not, and what turns the rest over.
 
+## Which track
+
+The platform has two project forms, the **Capstone Project** and the
+**Research Project**, and the course says to choose one. This repository
+serves both, and the choice is worth stating plainly:
+
+| | Standard track | Research track |
+| --- | --- | --- |
+| Criteria | 11, two points each, 22 in total | 7, up to 24 in total |
+| What it scores | a working system that applies the course modules | an experiment that answers a question |
+| What this project has | the system, the agent, the traces, the SLO, the interrupted run | the experiment: two runs of the same pipeline on the same records, a question, a hypothesis, measurements for both runs and the limits |
+
+**The research track is the better fit for what is already measured**, and
+not by a small margin: the strongest thing this project has is a
+controlled comparison of two runs whose outputs are byte for byte
+identical, and that is exactly what the research criteria ask for. It
+is written out in [research-project.md](research-project.md).
+
+**The standard track is the one to pick** if the aim is to show the
+system, and it is the one this repository was built for. Its weak rows
+are the ones that need a Nebius account and a published post, and they
+are the same two gaps as the research track has.
+
+Both forms ask for the same fields, so the values below are the values for
+either.
+
 ## The fields of the form
 
 | Field | Value |
