@@ -47,7 +47,7 @@ either.
 | GitHub link to the project | <https://github.com/OumaCavin/personalized-media-factory> |
 | Commit ID | the commit of the branch that holds this document: `git rev-parse origin/main` prints it. Name the last commit before you submit, and update it if there is a newer one |
 | Learning in public links | up to 14. The drafts for three channels are in [learning-in-public.md](learning-in-public.md), and the seven links to collect are listed at the end of that file |
-| Time spent on project (hours) | your own number |
+| Time spent on project (hours) | about **70**, and the derivation is in the section below |
 | Project description | the paragraph below |
 | FAQ contribution PR or issue URL | <https://github.com/DataTalksClub/faq/issues/630> |
 | Certificate name | Cavin Otieno Ouma |
@@ -102,6 +102,29 @@ opened on 21 December 2026 and in review.
 | The judge | the cost of an accepted asset, the pass rate and the SLO | a key with a balance behind it |
 | The post | two, on criterion 11 | publishing it |
 
+## The hours
+
+**About 70 hours.** The derivation is in the history of the repository,
+which is the only honest source for it:
+
+| | |
+| --- | --- |
+| The work | 14 working days between 23 November and 28 December 2026 |
+| The days on the cluster | 4: the two Module 1 runs of 29 November and 2 December, and the two factory runs of 15 and 21 December |
+| The days of writing | 10: the pipeline, the cost engine, the agent, the factory, the traces and the documents |
+| A cluster day | about 8 hours: the setup, the 60 GB weight download and its retries, the queue, the run, and the failures that had to be diagnosed, such as the `sinfo` header and the two nodes whose driver could not open their own card |
+| A writing day | about 4 hours: the design, the code, the tests, and the commit that has to leave the suite green |
+| Total | 4 x 8 + 10 x 4 = **72 hours**, say 70 |
+
+The course quotes 8 to 10 hours a week for eight weeks, and the whole of
+the course is what this repository is, so the figure is in the same
+range. The reading of the lessons is not counted in it: the hours above
+are the hours of building and measuring, and the course's own estimate
+includes the reading.
+
+**If your own recollection differs, use yours.** The form asks for the
+time the participant spent, and this is an estimate read out of the
+repository's history rather than a measurement of the hours.
 ## The deadlines
 
 | What | When |
